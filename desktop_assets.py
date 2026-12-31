@@ -46,15 +46,19 @@ def render_app_image(size: int = 256, *, dimmed: bool = False) -> Image.Image:
         width=border_w,
     )
 
-    # Subtle inner radial-like highlight ring
+    # Subtle inner radial glow (properly alpha-composited onto the dark glass card)
     cx = hi / 2.0
     cy = hi / 2.0
     if not dimmed:
-        glow_r = hi * 0.30
-        draw.ellipse(
+        glow_layer = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
+        glow_draw = ImageDraw.Draw(glow_layer)
+        glow_r = hi * 0.31
+        glow_draw.ellipse(
             [cx - glow_r, cy - glow_r, cx + glow_r, cy + glow_r],
             fill=(123, 150, 255, 34),
         )
+        img = Image.alpha_composite(img, glow_layer)
+        draw = ImageDraw.Draw(img)
 
     # Hexagon outline matching web_ui/index.html brand mark
     hex_r = hi * 0.285
