@@ -4,10 +4,10 @@
       "enabled": false
     },
     "groq": {
-      "enabled": true
+      "enabled": false
     },
     "openrouter": {
-      "enabled": true,
+      "enabled": false,
       "custom_models": [],
       "favorite_models": [],
       "enabled_models": [

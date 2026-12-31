@@ -623,7 +623,7 @@ function modelDisplayName(modelId, compact = false) {
   if (id === "qwen4-35b-heretic") return compact ? "Qwen 4 · 35B" : "Qwen 4 35B";
   if (id === "qwen3.6-35b-a3b-heretic") return compact ? "Qwen 3.6 · 35B" : "Qwen 3.6 35B";
   const short = id.includes("::") ? id.split("::").pop() : id;
-  return compact && short.length > 22 ? short.slice(0, 20) + "…" : (short || "Model");
+  return compact && short.length > 22 ? short.slice(0, 20) + "…" : (short || (compact ? "Model seç…" : "Model kurulu değil"));
 }
 
 function renderModelPopover(models, activeId, filterText = "") {
@@ -636,6 +636,10 @@ function renderModelPopover(models, activeId, filterText = "") {
     : list;
   const hasConnectedApi = (state.serverState?.providers || []).some((p) => p.connected && !p.is_local);
   if (!filtered.length) {
+    if (!q && !list.length) {
+      host.innerHTML = `<div class="empty-state" style="padding:12px 10px;line-height:1.45">Henüz kurulu veya bağlı model yok.<br/>Aşağıdan <strong>Yerel İndir</strong> ile istediğiniz bir GGUF modeli indirin veya <strong>Bulut / API</strong> sağlayıcısı bağlayın.</div>`;
+      return;
+    }
     const cta = (q && hasConnectedApi)
       ? `<button type="button" class="pop-empty-cta" id="popSearchApiBtn">"${escHtml(filterText.trim())}" için tüm API modellerinde ara →</button>`
       : "";

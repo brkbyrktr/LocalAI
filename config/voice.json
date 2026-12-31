@@ -5,7 +5,7 @@
   "tts_voice": "tr-TR-EmelNeural",
   "tts_rate": "+12%",
   "language": "tr",
-  "voice_model": "qwythos-9b-v2",
+  "voice_model": "",
   "auto_send_dictation": false,
   "barge_in_enabled": true,
   "silence_ms": 220,

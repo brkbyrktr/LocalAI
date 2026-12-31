@@ -305,3 +305,28 @@ def test_full_live_provider_catalog_and_model_prefs(tmp_path: Path, monkeypatch)
     assert sum(1 for m in r.list_all_models(for_dropdown=True) if m["provider"] == "openrouter") == 45
     r.update_model_prefs("openrouter", reset_enabled=True)
     assert sum(1 for m in r.list_all_models(for_dropdown=True) if m["provider"] == "openrouter") < 45
+
+
+def test_fresh_install_has_no_phantom_models_and_friendly_error(tmp_path: Path, monkeypatch):
+    import pytest
+    import web_agent
+
+    # Fresh providers config with zero API keys (even if a key-requiring provider is enabled)
+    prov_cfg = tmp_path / "providers.json"
+    prov_cfg.write_text(json.dumps({"providers": {"openrouter": {"enabled": True}, "groq": {"enabled": True}}}), encoding="utf-8")
+    store = ss.SecretStore(fallback_path=tmp_path / "sec.json", use_keyring=False)
+    monkeypatch.setattr(web_agent.prov_reg, "PROVIDERS_CONFIG_FILE", prov_cfg)
+    monkeypatch.setattr(web_agent.prov_reg.ss, "DEFAULT_STORE", store)
+    monkeypatch.setattr(web_agent, "STATE_FILE", tmp_path / "ui_state.json")
+    monkeypatch.setattr(web_agent, "CONVS_DIR", tmp_path / "convs")
+    monkeypatch.setattr(web_agent.hub_mod, "list_installed_models", lambda *a, **kw: [])
+    monkeypatch.setattr(web_agent.AgentSession, "_get_live_router_models_ctx_cached", lambda _self: {})
+
+    sess = web_agent.AgentSession("http://127.0.0.1:8080/v1", no_mcp=True, start_passive=True)
+    assert sess._local_llama_models_catalog() == []
+    assert sess.model == ""
+    snap = sess.state_snapshot()
+    assert snap["models"] == []
+    assert snap["needs_onboarding"] is True
+    with pytest.raises(RuntimeError, match="Yerel İndir"):
+        sess.ensure_router()

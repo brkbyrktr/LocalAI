@@ -415,7 +415,17 @@ class AgentSession:
         self._opt_services_cache: tuple[float, dict[str, bool]] | None = None
         self._conv_meta_cache: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
         self._bg_runs: dict[str, dict[str, Any]] = {}
-        self.model: str = str(saved.get("model") or la.SMART_MODEL)
+        raw_saved_model = str(saved.get("model") or "").strip()
+        if raw_saved_model:
+            self.model: str = raw_saved_model
+        else:
+            init_local = self._local_llama_models_catalog()
+            init_all = self.providers.list_all_models(
+                local_llama_models=init_local,
+                non_blocking=True,
+                for_dropdown=True,
+            )
+            self.model = str(init_all[0]["id"]) if init_all else ""
         self.enable_thinking: bool = bool(saved.get("enable_thinking", True))
         self.yolo: bool = bool(saved.get("yolo", False))
         self.allow_shell: bool = bool(saved.get("allow_shell", self.target_path.is_dir()))
@@ -1274,7 +1284,7 @@ class AgentSession:
             return cm_mod.resolve_local_llama_context(mid, base_url=self.base_url, allow_http=False) or cm_mod.DEFAULT_CONTEXT_WINDOW
 
         for mid, (lbl, vis) in labels.items():
-            if not installed_map or mid in installed_map:
+            if mid in installed_map or mid in live_ctx_map:
                 rec = installed_map.get(mid) or {}
                 items.append({
                     "id": mid,
@@ -1290,6 +1300,15 @@ class AgentSession:
                     "id": mid,
                     "label": mid,
                     "vision": bool(m.get("vision", False)),
+                    "context_window": _resolve_local_ctx(mid),
+                })
+                seen.add(mid)
+        for mid in live_ctx_map:
+            if mid not in seen:
+                items.append({
+                    "id": mid,
+                    "label": mid,
+                    "vision": False,
                     "context_window": _resolve_local_ctx(mid),
                 })
                 seen.add(mid)
@@ -1330,6 +1349,8 @@ class AgentSession:
             )
             if not all_models:
                 all_models = [{**m, "provider": "local", "is_local": True, "raw_id": m["id"]} for m in local_catalog]
+            if not self.model and all_models:
+                self.model = str(all_models[0]["id"])
             prov_list = self.providers.list_providers()
             has_local_gguf = bool(self._get_installed_cached())
             connected_provs = [p for p in prov_list if p["connected"] and not p["is_local"]]
@@ -2257,9 +2278,32 @@ class AgentSession:
 
     def ensure_router(self) -> list[str]:
         self.touch_activity()
+        if not self.model:
+            raise RuntimeError(
+                "Henüz kurulu veya bağlı bir model yok. Alt çubuktaki model seçiciden "
+                "'Yerel İndir' (Model Hub) ile istediğiniz bir GGUF modeli indirebilir veya "
+                "'Bulut / API' üzerinden bir sağlayıcı (OpenRouter, OpenAI, Anthropic, Gemini, Groq, Ollama, LM Studio) bağlayabilirsiniz."
+            )
         if not self.providers.is_local_llama_model(self.model):
             return []
-        return la.ensure_server_running(self.base_url)
+        try:
+            return la.ensure_server_running(self.base_url)
+        except APIConnectionError as exc:
+            if not self._get_installed_cached(force=True):
+                raise RuntimeError(
+                    "Yerel model bulunamadı ve çalışan bir model sunucusu algılanmadı. "
+                    "'Yerel İndir' (Model Hub) ile istediğiniz bir GGUF modeli indirin veya "
+                    "'Bulut / API' üzerinden bir sağlayıcı bağlayın."
+                ) from exc
+            if core_paths.find_llama_server_exe() is None:
+                raise RuntimeError(
+                    "llama.cpp (`llama-server`) kurulu değil. 'Yerel İndir' (Model Hub) içinden "
+                    "tek tıkla kurabilir veya harici bir API / Ollama / LM Studio sağlayıcısı bağlayabilirsiniz."
+                ) from exc
+            raise RuntimeError(
+                f"Yerel model sunucusuna ({self.base_url}) bağlanılamadı. Sunucunun çalıştığını kontrol edin "
+                "veya başka bir sağlayıcı seçin."
+            ) from exc
 
     def compact_now(self) -> dict[str, Any]:
         # Snapshot messages under lock, run slow LLM summarization OUTSIDE lock so UI stays responsive!
@@ -2315,15 +2359,15 @@ class AgentSession:
         # Handle familiar slash shortcuts seamlessly inside Web UI too
         low = text.lower()
         if not attached and not attached_files and low in ("/fast", "/qwen4", "/smart", "/think", "/yolo", "/plan", "/gorsel", "/image", "/görsel", "/muzik", "/müzik", "/music", "/clear"):
-            if low == "/fast":
-                self.update_config({"model": la.FAST_MODEL})
-                self.broadcast({"type": "status", "level": "info", "text": f"Model değiştirildi: {la.FAST_MODEL}"})
-            elif low == "/qwen4":
-                self.update_config({"model": la.QWEN4_MODEL})
-                self.broadcast({"type": "status", "level": "info", "text": f"Model değiştirildi: {la.QWEN4_MODEL} (Vision aktif)"})
-            elif low == "/smart":
-                self.update_config({"model": la.SMART_MODEL})
-                self.broadcast({"type": "status", "level": "info", "text": f"Model değiştirildi: {la.SMART_MODEL} (Vision aktif)"})
+            if low in ("/fast", "/qwen4", "/smart"):
+                target_id = la.FAST_MODEL if low == "/fast" else (la.QWEN4_MODEL if low == "/qwen4" else la.SMART_MODEL)
+                avail_ids = {m["id"] for m in self._local_llama_models_catalog()}
+                if target_id not in avail_ids:
+                    self.broadcast({"type": "status", "level": "warn", "text": f"'{target_id}' yerel olarak kurulu değil. Model Hub veya Bulut / API üzerinden mevcut bir model seçin."})
+                else:
+                    self.update_config({"model": target_id})
+                    suffix = "" if low == "/fast" else " (Vision aktif)"
+                    self.broadcast({"type": "status", "level": "info", "text": f"Model değiştirildi: {target_id}{suffix}"})
             elif low == "/think":
                 self.update_config({"enable_thinking": not self.enable_thinking})
                 self.broadcast({"type": "status", "level": "info", "text": f"Thinking: {'Açık' if self.enable_thinking else 'Kapalı'}"})
@@ -2418,8 +2462,8 @@ class AgentSession:
                         self.ensure_router()
                     except Exception as exc:
                         if run_cid == self.conversation_id:
-                            self.broadcast({"type": "status", "level": "error", "text": f"Model sunucusu başlatılamadı: {exc}"})
-                            self.broadcast({"type": "turn_done", "text": f"Sunucu hatası: {exc}", "cancelled": False})
+                            self.broadcast({"type": "status", "level": "error", "text": f"{exc}"})
+                            self.broadcast({"type": "turn_done", "text": f"{exc}", "cancelled": False})
                         break
 
                     saved_ui_imgs: list[str] = []
@@ -2498,7 +2542,7 @@ class AgentSession:
                         content = (effective_prompt_text or "Ekli görseli incele.") + ref_note
                         if decoded_imgs and self.model == la.FAST_MODEL:
                             self.broadcast(
-                                {"type": "status", "level": "warn", "text": "Görsel algılama için Qwen 3.6 (35B Vision) modeline geçin."}
+                                {"type": "status", "level": "warn", "text": "Seçili model görsel (Vision) desteklemiyor. Vision destekli bir yerel veya bulut modele geçin."}
                             )
 
                     display_fallback = "[Görsel]" if saved_ui_imgs and not saved_ui_files else ("[Dosya]" if saved_ui_files and not saved_ui_imgs else "[Ek]")

@@ -4,6 +4,14 @@ All notable changes to **LocalAI Studio** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-31
+
+### Fixed
+- **Clean fresh-install model list:** Removed hardcoded phantom local models (`qwen3.6-35b-a3b-heretic`, `qwen4-35b-heretic`, `qwythos-9b-v2`) when no local GGUF models or live `llama-server` models exist; also auto-lists models served directly by a running router.
+- **No unauthenticated cloud clutter:** Disabled `groq` and `openrouter` by default in `config/providers.json`, cleared hardcoded `voice_model` in `config/voice.json`, and hid key-requiring cloud providers from the dropdown until connected with an API key / OAuth session.
+- **Actionable no-model UX:** Replaced raw `Connection error.` responses with clear Turkish guidance pointing to **Yerel İndir** (Model Hub) or **Bulut / API**, updated empty dropdown copy and button label (`Model seç…`), and made the vision warning and `/smart` / `/fast` / `/qwen4` shortcuts check installed models.
+- **Original logo:** Replaced Expo placeholder PNG icons in `web_ui/icons/` with the original LocalAI Studio hexagon mark (`logo.svg`, `icon-512.png`, `icon-192.png`, `apple-touch-icon.png`) and fixed alpha-compositing glow rendering in `desktop_assets.py` / `assets/localai_studio.ico`.
+
 ## [1.0.1] - 2026-12-31
 
 ### Added

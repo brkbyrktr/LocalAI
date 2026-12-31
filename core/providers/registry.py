@@ -682,6 +682,8 @@ class ProviderRegistry:
         entry = self.get_provider_entry(provider_id)
         if not entry["enabled"]:
             return []
+        if for_dropdown and entry.get("requires_key") and not entry.get("has_key"):
+            return []
         if provider_id == "local":
             out: list[ModelInfo] = []
             for m in local_llama_models or []:
