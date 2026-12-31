@@ -1,6 +1,18 @@
 @echo off
 set "ROOT=%~dp0"
 title Qwythos-9B-v2 Fast Uncensored Agent (http://127.0.0.1:8080/v1)
+if not exist "%ROOT%bin\llama-cpp\llama-server.exe" (
+    echo [HATA] llama-server.exe bulunamadi: %ROOT%bin\llama-cpp\llama-server.exe
+    echo Web arayuzundeki Model Hub uzerinden llama.cpp kurulumunu yapabilirsiniz.
+    pause
+    exit /b 1
+)
+if not exist "%ROOT%models\Qwythos-9B-v2-MTP-Q4_K_M.gguf" (
+    echo [HATA] Model bulunamadi: %ROOT%models\Qwythos-9B-v2-MTP-Q4_K_M.gguf
+    echo Lutfen .gguf dosyasini models\ klasorune koyun veya Model Hub kullanin.
+    pause
+    exit /b 1
+)
 echo ============================================================
 echo  Qwythos-9B-v2 (MTP-Q4_K_M) - Fast Local Mode
 echo  OpenAI API : http://127.0.0.1:8080/v1

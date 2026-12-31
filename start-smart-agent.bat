@@ -1,6 +1,18 @@
 @echo off
 set "ROOT=%~dp0"
 title Qwen3.6-35B-A3B Heretic Smart Uncensored Vision Agent (http://127.0.0.1:8080/v1)
+if not exist "%ROOT%bin\llama-cpp\llama-server.exe" (
+    echo [HATA] llama-server.exe bulunamadi: %ROOT%bin\llama-cpp\llama-server.exe
+    echo Web arayuzundeki Model Hub uzerinden llama.cpp kurulumunu yapabilirsiniz.
+    pause
+    exit /b 1
+)
+if not exist "%ROOT%models\Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-APEX-I-Compact.gguf" (
+    echo [HATA] Model bulunamadi: %ROOT%models\Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-APEX-I-Compact.gguf
+    echo Lutfen .gguf dosyasini models\ klasorune koyun veya Model Hub kullanin.
+    pause
+    exit /b 1
+)
 echo ============================================================
 echo  Qwen3.6-35B-A3B Heretic + Vision (mmproj)
 echo  OpenAI API : http://127.0.0.1:8080/v1

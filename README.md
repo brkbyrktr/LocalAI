@@ -161,6 +161,8 @@ cp models-preset.example.ini models-preset.ini
 
 The studio opens at `http://127.0.0.1:8787` (local `llama-server` OpenAI-compatible API defaults to `http://127.0.0.1:8080/v1`).
 
+> **Tip:** Both the Windows launchers (`agent-ui.bat`, `agent-desktop.bat`, `agent.bat` via `setup-venv.bat`) and the Unix launchers (`start-unix.sh`, `start-mac.command`) automatically create `.venv` and install `requirements.txt` on first run if you skip step 1.
+
 ---
 
 ## Usage

@@ -4,6 +4,16 @@ All notable changes to **LocalAI Studio** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-31
+
+### Added
+- Added `setup-venv.bat` so Windows launchers (`agent-ui.bat`, `agent-desktop.bat`, `agent.bat`) automatically detect Python 3.12+, create `.venv`, and install `requirements.txt` on fresh clones/ZIP downloads.
+- Added friendly missing-binary / missing-model checks in `start-agent-router.bat`, `start-fast-agent.bat`, and `start-smart-agent.bat`.
+
+### Fixed
+- Fixed `The system cannot find the path specified` error when running `agent-ui.bat` on a fresh GitHub clone without a pre-existing `.venv`.
+- Added `pythonpath = ["."]` to `pyproject.toml`, switched CI to `python -m pytest`, ensured `LOGS_DIR` exists in `music_gen.py`, and made test suite portable across Ubuntu and Windows CI.
+
 ## [1.0.0] - 2026-12-31
 
 ### Added

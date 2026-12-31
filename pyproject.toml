@@ -1,6 +1,6 @@
 [project]
 name = "localai-studio"
-version = "1.0.0"
+version = "1.0.1"
 description = "Local-first autonomous AI agent studio with Vision, Voice, Integrated IDE, Skydive Desktop Control, MCP & Multi-Provider support."
 readme = "README.md"
 license = { text = "MIT" }

@@ -161,6 +161,8 @@ cp models-preset.example.ini models-preset.ini
 
 Stüdyo `http://127.0.0.1:8787` adresinde açılır (`llama-server` OpenAI uyumlu API varsayılanı: `http://127.0.0.1:8080/v1`).
 
+> **İpucu:** Hem Windows başlatıcıları (`agent-ui.bat`, `agent-desktop.bat`, `agent.bat` → `setup-venv.bat`) hem de Unix başlatıcıları (`start-unix.sh`, `start-mac.command`), 1. adımı atlasanız bile ilk çalıştırmada `.venv` ortamını otomatik oluşturup `requirements.txt` bağımlılıklarını kurar.
+
 ---
 
 ## Kullanım
