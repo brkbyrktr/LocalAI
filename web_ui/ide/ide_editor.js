@@ -50,7 +50,7 @@ function registerThemes(monaco) {
       { token: "type", foreground: "c4b5fd" },
     ],
     colors: {
-      "editor.background": "#0b0d14",
+      "editor.background": "#080b12",
       "editor.foreground": "#e4e9f5",
       "editorLineNumber.foreground": "#47526d",
       "editorLineNumber.activeForeground": "#9db0ff",

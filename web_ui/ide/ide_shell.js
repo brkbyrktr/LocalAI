@@ -1,6 +1,6 @@
 // LocalAI Studio IDE — Master Shell Orchestrator (Lazy Loaded on Chat <-> IDE Switch)
 
-import { IdeEditorManager } from "./ide_editor.js?v=20261231_ext1";
+import { IdeEditorManager } from "./ide_editor.js?v=20261231_obsidian1";
 import { IdeExplorer } from "./ide_explorer.js";
 import { IdeGitPanel } from "./ide_git.js?v=20261231_ext1";
 import { IdeTerminalManager } from "./ide_terminal.js?v=20261231_ext1";
@@ -13,7 +13,7 @@ function loadIdeCss() {
   if (document.querySelector('link[href*="/static/ide/ide.css"]')) return;
   const l = document.createElement("link");
   l.rel = "stylesheet";
-  l.href = "/static/ide/ide.css?v=20261231_ext1";
+  l.href = "/static/ide/ide.css?v=20261231_obsidian1";
   l.setAttribute("data-ide-css", "1");
   document.head.appendChild(l);
 }

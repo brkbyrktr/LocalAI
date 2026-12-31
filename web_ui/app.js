@@ -6436,7 +6436,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const ensureAndSwitchMode = async (mode) => {
     try {
       if (!window.localaiIde) {
-        await import("/static/ide/ide_shell.js?v=20261231_ext1");
+        await import("/static/ide/ide_shell.js?v=20261231_obsidian1");
       }
       await window.localaiIde.toggleMode(mode);
     } catch (err) {

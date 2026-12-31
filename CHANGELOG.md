@@ -4,6 +4,17 @@ All notable changes to **LocalAI Studio** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.4] - 2026-12-31
+
+### Changed
+- **Executive Obsidian UI Redesign:** Upgraded `web_ui/styles.css`, `web_ui/ide/ide.css`, `web_ui/ide/ide_editor.js`, `web_ui/splash.html`, and `web_ui/index.html` to a cohesive deep-obsidian (`#05070d` / `#080b12` / `#0d111c`) and royal indigo-to-violet (`#3C43DD` → `#5e6ff8` → `#6C35B2`) design system with a calm architectural hairline grid, high-contrast display typography (`text-wrap: balance`, 100% offline-first font stack), icon-badged left-aligned starter cards, refined composer dock & primary gradient CTAs, balanced modal spacing, and synchronized IDE & startup splash theming.
+- **PowerShell-First Agent Guidance:** Updated `run_command` / `run_python` tool descriptions, system prompts, and recovery messages in `local_agent.py` and `core/skydive_skills.py` so the agent prefers fast single-line PowerShell commands over writing Python scripts when Python isn't genuinely needed (`076a5d4`).
+- **Cache-busting:** Bumped `?v=20261231_obsidian1` across `web_ui/index.html`, `web_ui/app.js`, and `web_ui/ide/ide_shell.js`.
+
+### Fixed
+- **Missing `.modal-card` / `.modal-head` styles:** Styled Skydive Skills modal container and header to match the obsidian modal sheet system.
+- **Starter card text alignment & IDE dock scaling:** Fixed UA `<button>` centering inside `.starter` cards (`text-align: left`), added compact hero/card sizing inside the IDE right AI dock, increased IDE status bar height to `26px`, and added proper spacing inside Settings menu rows.
+
 ## [1.0.3] - 2026-12-31
 
 ### Added
