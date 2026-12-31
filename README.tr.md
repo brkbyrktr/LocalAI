@@ -66,8 +66,9 @@ Tek bir çatı altında **kapsam kilitli kodlama ajanı**, **web stüdyosu ve ye
 - **Dahili MCP sunucusu** (`skydive_skills_mcp.py`): SQLite FTS5 Skydive Skills belleğini diğer MCP istemcilerine açar.
 
 ### Mobil Bağlantı & PWA
+- **Android & iOS eşlikçi uygulaması:** Ayrı repoda yönetilir — **[brkbyrktr/LocalAI-Mobile](https://github.com/brkbyrktr/LocalAI-Mobile)** (güncel `LocalAIStudio-arm64.apk` dosyasını **[Mobil Releases](https://github.com/brkbyrktr/LocalAI-Mobile/releases/latest)** sayfasından indirebilirsiniz).
 - **Kurulabilir PWA** (`web_ui/manifest.webmanifest`).
-- **Çevrimdışı SVG QR eşleştirme** (`core/mobile_connect.py` / `segno`), LAN modunda rastgele bearer token doğrulaması, APK/IPA algılama ve isteğe bağlı USB ADB kurulum yardımcıları.
+- **Çevrimdışı SVG QR eşleştirme** (`core/mobile_connect.py` / `segno`), LAN modunda rastgele bearer token doğrulaması, APK/IPA algılama (APK'yı `mobile/LocalAIStudio-arm64.apk` konumuna koyabilirsiniz) ve isteğe bağlı USB ADB kurulum yardımcıları.
 
 ### Sıfır Kesinti Güncelleme (Blue/Green Supervisor)
 - `supervisor.py`, genel `8787` portunun arkasında Blue/Green worker yuvaları çalıştırır; `self_dev.py` ise `.self_dev/staging` alanında izole test ve anlık geri alma (rollback) desteği sağlar.

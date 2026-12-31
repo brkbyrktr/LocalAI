@@ -66,8 +66,9 @@ It combines a **scoped coding agent**, a **browser-based studio UI** (and native
 - **Built-in MCP server** (`skydive_skills_mcp.py`): exposes LocalAI's SQLite FTS5 Skydive Skills memory to any compatible MCP client.
 
 ### Mobile Connect & PWA
+- **Companion Android & iOS app:** Maintained in a separate repository — **[brkbyrktr/LocalAI-Mobile](https://github.com/brkbyrktr/LocalAI-Mobile)** (download the latest `LocalAIStudio-arm64.apk` from **[Mobile Releases](https://github.com/brkbyrktr/LocalAI-Mobile/releases/latest)**).
 - **Installable PWA** (`web_ui/manifest.webmanifest`) served straight from the studio.
-- **Offline SVG QR pairing** (`core/mobile_connect.py` via `segno`) with random bearer-token auth when LAN mode is enabled, plus APK/IPA discovery and optional USB ADB install helpers.
+- **Offline SVG QR pairing** (`core/mobile_connect.py` via `segno`) with random bearer-token auth when LAN mode is enabled, plus APK/IPA discovery (place the APK at `mobile/LocalAIStudio-arm64.apk`) and optional USB ADB install helpers.
 
 ### Zero-Downtime Self-Upgrade (Blue/Green Supervisor)
 - `supervisor.py` runs Blue/Green worker slots behind the public studio port (`8787`), paired with `self_dev.py` for isolated `.self_dev/staging` validation and snapshot rollback.
