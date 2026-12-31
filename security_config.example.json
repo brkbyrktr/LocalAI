@@ -1,0 +1,6 @@
+{
+  "lan_enabled": false,
+  "lan_require_token": true,
+  "lan_token": "",
+  "allowed_roots": []
+}

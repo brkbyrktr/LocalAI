@@ -1,0 +1,16 @@
+{
+  "theme": "localai-obsidian",
+  "font_size": 13,
+  "tab_size": 4,
+  "word_wrap": "off",
+  "minimap": true,
+  "sticky_scroll": true,
+  "line_numbers": "on",
+  "auto_save": true,
+  "format_on_save": false,
+  "fim_enabled": false,
+  "fim_model": "",
+  "show_ignored": false,
+  "default_shell": "",
+  "shell_mode": "chat"
+}

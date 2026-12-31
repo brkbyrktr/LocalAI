@@ -1,0 +1,6 @@
+FROM ./models/Qwythos-9B-v2-MTP-Q4_K_M.gguf
+PARAMETER num_ctx 16384
+PARAMETER temperature 0.75   
+PARAMETER top_p 0.90       
+PARAMETER top_k 20
+PARAMETER repeat_penalty 1.05

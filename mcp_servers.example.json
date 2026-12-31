@@ -1,0 +1,52 @@
+{
+  "mcpServers": {
+    "memory": {
+      "enabled": true,
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-memory"
+      ]
+    },
+    "sequential-thinking": {
+      "enabled": true,
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sequential-thinking"
+      ]
+    },
+    "fetch": {
+      "enabled": false,
+      "command": "uvx",
+      "args": [
+        "mcp-server-fetch"
+      ]
+    },
+    "microsoft-learn": {
+      "enabled": false,
+      "type": "http",
+      "url": "https://learn.microsoft.com/api/mcp"
+    },
+    "skydive-skills": {
+      "enabled": false,
+      "command": "python",
+      "args": [
+        "skydive_skills_mcp.py"
+      ]
+    },
+    "playwright": {
+      "enabled": false,
+      "command": "node",
+      "args": [
+        "mcp-playwright/node_modules/@playwright/mcp/cli.js",
+        "--browser",
+        "chrome",
+        "--viewport-size",
+        "1280x720",
+        "--caps",
+        "vision"
+      ]
+    }
+  }
+}

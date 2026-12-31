@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#090a0f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LocalAI Studio" />
+  <title>LocalAI Studio</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b96ff' stroke-width='2'%3E%3Cpath d='M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9L12 3z'/%3E%3Ccircle cx='12' cy='12' r='2.8' fill='%237b96ff' stroke='none'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261227_glass4" />
+  <link rel="stylesheet" href="/static/ide/ide.css?v=20261227_glass2" />
+</head>
+<body>
+  <!-- Ultra-smooth GPU-composited Liquid Aurora Backdrop (zero blur repaint / zero JS loop) -->
+  <div class="ambient-stage" id="ambientStage" aria-hidden="true">
+    <div class="amb-orb amb-orb-1"></div>
+    <div class="amb-orb amb-orb-2"></div>
+    <div class="amb-orb amb-orb-3"></div>
+    <div class="amb-orb amb-orb-4"></div>
+    <div class="amb-ribbon"></div>
+    <div class="amb-grid"></div>
+    <div class="grain"></div>
+  </div>
+
+  <div class="app-layout" id="appLayout">
+    <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+    <!-- SLIM FROSTED SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <svg aria-hidden="true" class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9L12 3z" />
+            <circle cx="12" cy="12" r="2.8" fill="currentColor" stroke="none" />
+          </svg>
+          <span class="brand-name">LocalAI</span>
+          <span class="brand-tag">Studio</span>
+        </div>
+        <button type="button" class="ghost-icon-btn" id="collapseSidebarBtn" title="Kenar çubuğunu gizle" aria-label="Kenar çubuğunu gizle">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+        </button>
+      </div>
+
+      <button type="button" class="new-chat-btn" id="newChatBtn">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Yeni Oturum</span>
+        <kbd>Ctrl+L</kbd>
+      </button>
+
+      <!-- Workspace Lock -->
+      <div class="side-section">
+        <div class="side-label">Çalışma Alanı</div>
+        <div class="workspace-card">
+          <div class="workspace-row">
+            <span class="ws-icon" id="scopeIconHost"></span>
+            <div class="workspace-meta">
+              <div class="workspace-name" id="activeTargetName">Yükleniyor...</div>
+              <div class="workspace-path" id="activeTargetPath" title="">...</div>
+            </div>
+          </div>
+
+          <div class="seg-control" id="scopeTabs">
+            <button type="button" class="seg-item active" data-scope="folder">Klasör</button>
+            <button type="button" class="seg-item" data-scope="file">Dosya</button>
+            <button type="button" class="seg-item" data-scope="unrestricted">Serbest</button>
+          </div>
+
+          <div class="ws-actions">
+            <button type="button" class="subtle-btn" id="openFsModalBtn">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
+              <span>Gözat</span>
+            </button>
+            <button type="button" class="subtle-btn" id="openNativePickerBtn">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
+              <span>Windows</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conversations & Recent Workspaces -->
+      <div class="side-section grow">
+        <div class="side-label-row">
+          <span class="side-label">Sohbet Geçmişi</span>
+          <span class="nav-pill" id="convCountBadge">0</span>
+        </div>
+        <input type="text" class="conv-search" id="convSearchInput" placeholder="Sohbetlerde ara..." hidden />
+        <div class="conv-stack" id="conversationsList"></div>
+
+        <details class="side-details" id="recentTargetsDetails">
+          <summary class="side-details-sum">
+            <span class="side-label">Son Konumlar</span>
+            <span class="side-details-chev">▾</span>
+          </summary>
+          <div class="recent-stack" id="recentTargetsList"></div>
+        </details>
+      </div>
+
+      <!-- Single Settings & Tools Menu Trigger -->
+      <div class="side-settings-bar">
+        <button class="nav-row side-settings-trigger" id="openSettingsMenuBtn" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Ayarlar &amp; Araçlar</span>
+          <span class="nav-pill" id="settingsBadgeHint">MCP</span>
+        </button>
+      </div>
+
+      <!-- Hardware & Router Footer -->
+      <div class="sidebar-footer">
+        <div class="router-line">
+          <span class="dot" id="routerDot"></span>
+          <span class="router-text" id="routerStatusText">Router bağlanıyor...</span>
+          <button class="mini-action" id="sleepToggleBtn" type="button" title="Kullanılmadığında VRAM/RAM ve MCP süreçlerini boşalt">Pasife Al</button>
+          <button class="mini-action" id="ensureRouterBtn" type="button" hidden>Başlat</button>
+        </div>
+        <div class="vram-line">
+          <span id="gpuNameText">GPU</span>
+          <span id="vramNumbers">—</span>
+        </div>
+        <div class="vram-track"><div class="vram-fill" id="vramBar"></div></div>
+        <div class="sleep-row">
+          <span>Otomatik Pasif</span>
+          <select id="idleSleepSelect" class="sleep-select" title="İşlem yapılmadığında otomatik uyku süresi">
+            <option value="60">1 dk</option>
+            <option value="180" selected>3 dk</option>
+            <option value="300">5 dk</option>
+            <option value="600">10 dk</option>
+            <option value="0">Kapalı</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN EDITORIAL WORKSPACE -->
+    <main class="main-canvas">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="ghost-icon-btn" id="expandSidebarBtn" title="Kenar çubuğunu aç" hidden aria-label="Kenar çubuğunu aç">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+          </button>
+          <div class="scope-crumb">
+            <span class="ws-live-dot" id="wsDot" title="WebSocket durumu"></span>
+            <span class="scope-mode-tag" id="scopeModeBadge">KLASÖR</span>
+            <span class="scope-crumb-name" id="headerScopeLabel">...</span>
+          </div>
+          <span class="step-status" id="liveStepBadge" hidden>Hazır</span>
+          <span class="passive-pill" id="passiveBadge" hidden>Pasif Mod · 0 VRAM</span>
+        </div>
+
+        <div class="topbar-right">
+          <div class="shell-mode-switch" id="shellModeSwitch" title="Sohbet / IDE Modu (Ctrl+Alt+I)">
+            <button type="button" class="shell-mode-btn active" data-smode="chat">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span>Sohbet</span>
+            </button>
+            <button type="button" class="shell-mode-btn" data-smode="ide">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <span>IDE</span>
+            </button>
+          </div>
+          <div class="inspector-tabs" role="tablist">
+            <button type="button" class="insp-tab" data-tab="plan" id="tabBtnPlan">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span>Plan</span>
+              <span class="tab-badge" id="planTabBadge" hidden>0</span>
+            </button>
+            <button type="button" class="insp-tab" data-tab="screen" id="tabBtnScreen" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+              <span>Ekran</span>
+            </button>
+            <button type="button" class="insp-tab" data-tab="mcp" id="tabBtnMcp">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+              <span>MCP</span>
+            </button>
+          </div>
+          <button class="ghost-icon-btn mobile-only-btn" id="mobileNewChatBtn" type="button" title="Yeni Sohbet" aria-label="Yeni Sohbet">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Conversation Feed -->
+      <div class="feed-scroll" id="feedScroll">
+        <div class="feed-inner" id="timeline">
+          <div class="hero" id="heroEmpty">
+            <div class="hero-emblem">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9L12 3z" />
+                <path d="M12 12l7.8-4.5M12 12v9M12 12L4.2 7.5" />
+              </svg>
+            </div>
+            <h1>Ne üzerinde çalışalım?</h1>
+            <p class="hero-sub">
+              Yerel veya bulut modellerle kod yazma, paralel alt ajanlar, akıllı bağlam yönetimi ve MCP araçları hazır.
+            </p>
+            <div class="prompt-starters">
+              <button type="button" class="starter" data-prompt="Projeyi spawn_subagents kullanarak paralel alt ajanlarla detaylı incele ve mimari özet çıkar.">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                <div>
+                  <strong>Paralel Mimari İnceleme</strong>
+                  <span>Alt ajanları modüllere bölerek eşzamanlı analiz et</span>
+                </div>
+              </button>
+              <button type="button" class="starter" data-prompt="Seçili klasördeki ana dosyaları özetle, yapıyı açıkla ve iyileştirme önerileri sun.">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+                <div>
+                  <strong>Kod İnceleme &amp; Özet</strong>
+                  <span>Dosya yapısını ve kritik noktaları hızlıca anla</span>
+                </div>
+              </button>
+              <button type="button" class="starter" data-prompt="Klasördeki hataları, eksik testleri veya geliştirme noktalarını kontrol edip plan oluştur.">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                <div>
+                  <strong>Hata Tespiti &amp; Düzenleme</strong>
+                  <span>Diff önizlemeli güvenli kod güncellemesi yap</span>
+                </div>
+              </button>
+              <button type="button" class="starter" data-prompt="Playwright MCP tarayıcı araçlarını veya web_search kullanarak araştırma yap.">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                <div>
+                  <strong>Web &amp; Tarayıcı Otomasyonu</strong>
+                  <span>Chrome Playwright MCP ve canlı web erişimi</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Signature Floating Frosted Glass Composer -->
+      <div class="composer-dock">
+        <div class="resume-banner" id="resumeBanner" hidden>
+          <div class="resume-banner-info">
+            <span class="resume-dot"></span>
+            <div class="resume-txt-wrap">
+              <strong id="resumeBannerTitle">Yarım kalan görev var</strong>
+              <span id="resumeBannerSub">Kaldığın adımdan sıfırdan başlamadan devam edebilirsin.</span>
+            </div>
+          </div>
+          <div class="resume-actions">
+            <button type="button" class="primary-btn resume-go-btn" id="btnResumeInterrupted">Devam Et</button>
+            <button type="button" class="ghost-icon-btn resume-dim-btn" id="btnDismissResume" title="Gizle" aria-label="Gizle">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="skydive-live-banner" id="skydiveLiveBanner" hidden>
+          <div class="resume-banner-info">
+            <span class="skydive-live-dot" id="skydiveBannerDot"></span>
+            <div class="resume-txt-wrap">
+              <strong id="skydiveBannerTitle">Skydive Canlı Kontrol</strong>
+              <span id="skydiveBannerStatus">Esc×2 acil durdurur · Fare hareketi duraklatır</span>
+            </div>
+          </div>
+          <div class="resume-actions">
+            <button type="button" class="mini-action" id="btnSkydivePause">Duraklat</button>
+            <button type="button" class="mini-action skydive-stop-btn" id="btnSkydiveStop">Durdur (Esc×2)</button>
+          </div>
+        </div>
+
+        <!-- Live Activity & Thinking Footer -->
+        <div class="live-dock" id="liveDock" hidden>
+          <div class="live-dock-head">
+            <span class="live-pulse"></span>
+            <span class="live-step-tag" id="liveDockStep">Adım 1</span>
+            <span class="live-action-text" id="liveDockAction">Hazırlanıyor...</span>
+            <span class="live-timer" id="liveDockTimer">0.0s</span>
+            <button class="ghost-icon-btn live-chev-btn" id="liveThinkToggleBtn" type="button" title="Canlı düşünme akışını göster/gizle" hidden aria-label="Canlı düşünme akışını göster/gizle">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+          </div>
+          <div class="live-subagents-bar" id="liveDockSubagents" hidden></div>
+          <pre class="live-think-peek" id="liveDockThink" hidden></pre>
+        </div>
+
+        <div class="composer-box">
+          <div class="queue-strip" id="queueStrip" hidden></div>
+          <div class="attachments-row" id="attachmentsStrip" hidden></div>
+          <div class="dictate-strip" id="dictateStrip" hidden>
+            <span class="dictate-dot"></span>
+            <span class="dictate-label" id="dictateLabel">Dinliyor...</span>
+            <canvas class="dictate-wave" id="dictateWaveCanvas" width="160" height="24"></canvas>
+            <span class="dictate-timer" id="dictateTimer">00:00</span>
+            <span class="dictate-latency" id="dictateLatency" hidden>— ms</span>
+            <span class="dictate-spacer"></span>
+            <button type="button" class="mini-action" id="dictateCancelBtn" title="İptal (Esc)">İptal</button>
+            <button type="button" class="mini-action dictate-done-btn" id="dictateDoneBtn" title="Yazıya çevir ve ekle">Ekle ✓</button>
+          </div>
+
+          <textarea
+            id="promptInput"
+            rows="1"
+            placeholder="Bir görev yaz, dosya/görsel sürükle veya '/' komutu kullan..."
+          ></textarea>
+
+          <div class="composer-footer">
+            <div class="composer-controls">
+              <!-- Model Popover Trigger -->
+              <div class="dropdown-wrap" id="modelWrap">
+                <button class="pill-select" id="modelMenuBtn" type="button">
+                  <span class="model-dot"></span>
+                  <span id="modelBtnLabel">Model</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="glass-popover model-popover-rich" id="modelPopover" hidden>
+                  <input type="text" class="conv-search model-search" id="modelSearchInput" placeholder="Model ara..." />
+                  <div class="model-list-host" id="modelListHost"></div>
+                  <div class="model-pop-actions">
+                    <button type="button" class="mini-action" id="popOpenApiModelsBtn">API Modelleri</button>
+                    <button type="button" class="mini-action" id="popOpenHubBtn">Yerel İndir</button>
+                    <button type="button" class="mini-action" id="popOpenProvidersBtn">Bulut / API</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Unified Mode Dropdown (Build / Ask / Plan / Görsel) -->
+              <div class="dropdown-wrap" id="modeWrap">
+                <button class="pill-select mode-menu-btn" id="modeMenuBtn" type="button" title="Çalışma modunu seç">
+                  <span id="modeBtnLabel">Build</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="glass-popover compact-menu-popover" id="modePopover" hidden>
+                  <div class="pop-menu-head">Çalışma Modu</div>
+                  <button class="pop-mode-item" id="chipBuildMode" data-mode="build" type="button">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                    <div class="pop-mode-txt"><strong>Build</strong><span>Dosya düzenleme ve araçlar açık</span></div>
+                    <span class="pop-check">✓</span>
+                  </button>
+                  <button class="pop-mode-item" id="chipAskMode" data-mode="ask" type="button">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    <div class="pop-mode-txt"><strong>Ask</strong><span>Salt-okunur soru-cevap, değişiklik yapmaz</span></div>
+                    <span class="pop-check">✓</span>
+                  </button>
+                  <button class="pop-mode-item" id="chipPlanMode" data-mode="plan" type="button">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+                    <div class="pop-mode-txt"><strong>Plan</strong><span>Önce araştırır, onaylı plan sunar</span></div>
+                    <span class="pop-check">✓</span>
+                  </button>
+                  <button class="pop-mode-item" id="chipImageMode" data-mode="image" type="button" hidden>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+                    <div class="pop-mode-txt"><strong>Görsel</strong><span id="chipImageModeSub">ComfyUI modelleri taranıyor...</span></div>
+                    <span class="pop-check">✓</span>
+                  </button>
+                  <button class="pop-mode-item" id="chipMusicMode" data-mode="music" type="button">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                    <div class="pop-mode-txt"><strong>Müzik</strong><span id="chipMusicModeSub">ACE-Step 1.5 ile şarkı / beat üret</span></div>
+                    <span class="pop-check">✓</span>
+                  </button>
+                  <button class="pop-mode-item pop-skydive-item" id="chipSkydiveMode" data-mode="skydive" type="button">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M9 10l2.5 1.5L13 9l2 3"/></svg>
+                    <div class="pop-mode-txt"><strong>Skydive</strong><span>Bilgisayarı kontrol et · Esc×2 durdur</span></div>
+                    <span class="pop-check">✓</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="dropdown-wrap" id="musicSettingsWrap" hidden>
+                <button class="pill-select music-studio-pill" id="musicSettingsBtn" type="button" title="Müzik türü, vokal ve süre ayarları">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                  <span id="musicSettingsLabel">Oto · 90 sn</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="glass-popover compact-menu-popover music-studio-popover" id="musicSettingsPopover" hidden>
+                  <div class="img-pop-section">
+                    <div class="img-pop-head">
+                      <span>Müzik Modeli</span>
+                      <button type="button" class="mini-action media-refresh-btn" id="musicModelsRefreshBtn" title="Diskteki modelleri yeniden tara">↻ Yenile</button>
+                    </div>
+                    <div class="music-model-list" id="musicModelGrid" role="listbox" aria-label="Müzik Modeli"></div>
+                  </div>
+                  <div class="img-pop-section" id="musicLmSection">
+                    <div class="img-pop-head"><span>Söz / Plan Modeli (5Hz LM)</span></div>
+                    <select id="musicLmModelSelect" class="music-select">
+                      <option value="">Otomatik</option>
+                    </select>
+                  </div>
+                  <div class="audiocpp-panel" id="audiocppStatusPanel" hidden>
+                    <div class="audiocpp-head">
+                      <span class="audiocpp-badge" id="audiocppRuntimeBadge">audio.cpp</span>
+                    </div>
+                    <div class="media-ext-hint" id="musicExtAudioHint" hidden></div>
+                    <div class="audiocpp-actions" id="audiocppActions" hidden>
+                      <button type="button" class="mini-action audiocpp-btn primary" id="audiocppInstallQ4Btn">Q4_0 İndir (~8.4 GB)</button>
+                      <button type="button" class="mini-action audiocpp-btn" id="audiocppInstallBf16Btn" hidden>BF16 Tamamla</button>
+                    </div>
+                    <div class="audiocpp-progress" id="audiocppProgressWrap" hidden>
+                      <div class="audiocpp-progress-bar"><div class="audiocpp-progress-fill" id="audiocppProgressFill"></div></div>
+                      <div class="audiocpp-progress-row">
+                        <span id="audiocppProgressText">İndiriliyor...</span>
+                        <button type="button" class="mini-action" id="audiocppCancelBtn">İptal</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="img-pop-section">
+                    <div class="img-pop-head"><span>Müzik Türü</span></div>
+                    <select id="musicGenreSelect" class="music-select">
+                      <option value="">Otomatik (istekten seç)</option>
+                      <option value="pop">Pop</option>
+                      <option value="rock">Rock</option>
+                      <option value="anatolian_rock">Anadolu Rock</option>
+                      <option value="arabesque">Arabesque</option>
+                      <option value="edm">EDM</option>
+                      <option value="lofi">Lo-fi</option>
+                      <option value="jazz">Jazz</option>
+                      <option value="ballad">Slow Ballad</option>
+                      <option value="cinematic">Cinematik</option>
+                      <option value="custom">Özel (serbest stil)</option>
+                    </select>
+                  </div>
+                  <div class="img-pop-section">
+                    <div class="img-pop-head"><span>Vokal</span></div>
+                    <div class="seg-control" id="musicVocalGroup">
+                      <button type="button" class="seg-item active" data-vocal="">Oto</button>
+                      <button type="button" class="seg-item" data-vocal="vocal">Vokalli</button>
+                      <button type="button" class="seg-item" data-vocal="instrumental">Enstrümantal</button>
+                    </div>
+                  </div>
+                  <div class="img-pop-section">
+                    <div class="img-pop-head"><span>Süre</span></div>
+                    <div class="seg-control" id="musicLengthGroup">
+                      <button type="button" class="seg-item active" data-len="">Oto</button>
+                      <button type="button" class="seg-item" data-len="short">30 sn</button>
+                      <button type="button" class="seg-item" data-len="standard">90 sn</button>
+                      <button type="button" class="seg-item" data-len="long">180 sn</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="dropdown-wrap" id="skydiveSettingsWrap" hidden>
+                <button class="pill-select skydive-studio-pill" id="skydiveSettingsBtn" type="button" title="Skydive güvenlik ve monitör ayarları">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                  <span id="skydiveSettingsLabel">M1 · Korumalı</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="glass-popover compact-menu-popover skydive-studio-popover" id="skydiveSettingsPopover" hidden>
+                  <div class="pop-menu-head">Skydive Ayarları</div>
+                  <div class="img-pop-section">
+                    <label class="inline-check"><input type="checkbox" id="skyAutoHideCheck" checked /><span>Çalışırken pencereyi gizle</span></label>
+                    <label class="inline-check"><input type="checkbox" id="skyShowAnnCheck" checked /><span>Ekran çizimlerini göster</span></label>
+                    <label class="inline-check"><input type="checkbox" id="skyConfirmSensCheck" checked /><span>Hassas işlemlerde onay iste</span></label>
+                  </div>
+                  <div class="img-pop-section">
+                    <div class="img-pop-head">
+                      <span>Fare Müdahale Eşiği</span>
+                      <span class="img-step-badge" id="skyOverrideBadge">35 px</span>
+                    </div>
+                    <input type="range" id="skyOverrideRange" class="img-steps-slider" min="15" max="200" step="5" value="35" />
+                  </div>
+                  <div class="img-pop-section">
+                    <div class="img-pop-head"><span>Varsayılan Monitör</span></div>
+                    <select id="skyMonitorSelect" class="music-select">
+                      <option value="1">Monitör 1 (Birincil)</option>
+                    </select>
+                  </div>
+                  <div class="img-pop-section">
+                    <div class="img-pop-head"><span>Engelli Uygulamalar (virgülle)</span></div>
+                    <div class="sky-blocked-row">
+                      <input type="text" id="skyBlockedInput" class="music-select" placeholder="keepass, 1password, bitwarden" />
+                      <button type="button" class="mini-action" id="skyBlockedSaveBtn">Kaydet</button>
+                    </div>
+                  </div>
+                  <div class="img-pop-section sky-skills-footer">
+                    <button type="button" class="mini-action sky-open-skills-btn" id="skyOpenSkillsBtn">
+                      <span>Beceri Hafızası (Skydive Skills)</span>
+                      <span class="sky-skill-count-badge" id="skySkillCountBadge">10</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="dropdown-wrap" id="imgSettingsWrap" hidden>
+                <button class="pill-select img-studio-pill" id="imgSettingsBtn" type="button" title="Görsel boyut, ölçek ve adım ayarları">
+                  <span class="ar-mini-glyph" id="imgBtnAspectGlyph"></span>
+                  <span id="imgSettingsLabel">Oto · 24 adım</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="glass-popover img-studio-popover" id="imgSettingsPopover" hidden>
+                  <div class="img-pop-section">
+                    <div class="img-pop-head">
+                      <span>Görsel Modeli</span>
+                      <button type="button" class="mini-action media-refresh-btn" id="imgModelsRefreshBtn" title="ComfyUI klasöründeki modelleri yeniden tara">↻ Yenile</button>
+                    </div>
+                    <div class="img-model-grid" id="imgModelGrid">
+                      <button type="button" class="img-model-card active" data-img-model="noctq_v4">
+                        <strong>NoctQ V4</strong>
+                        <span>Sadık &amp; Net</span>
+                      </button>
+                      <button type="button" class="img-model-card" data-img-model="moss">
+                        <strong>MOSS NSFW</strong>
+                        <span>SFT + LoRA</span>
+                      </button>
+                      <button type="button" class="img-model-card" data-img-model="auto">
+                        <strong>Otomatik</strong>
+                        <span>NoctQ Öncelik</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="img-pop-section">
+                    <div class="img-pop-head">
+                      <span>En-Boy Oranı</span>
+                      <span class="img-pop-dim" id="imgDimHint">1024 × 1024</span>
+                    </div>
+                    <div class="ar-grid" id="imgAspectGrid">
+                      <button type="button" class="ar-card" data-aspect="auto"><span class="ar-stage"><span class="ar-box ar-auto"></span></span><strong>Oto</strong></button>
+                      <button type="button" class="ar-card" data-aspect="1:1"><span class="ar-stage"><span class="ar-box ar-1-1"></span></span><strong>1:1</strong></button>
+                      <button type="button" class="ar-card" data-aspect="9:16"><span class="ar-stage"><span class="ar-box ar-9-16"></span></span><strong>9:16</strong></button>
+                      <button type="button" class="ar-card" data-aspect="16:9"><span class="ar-stage"><span class="ar-box ar-16-9"></span></span><strong>16:9</strong></button>
+                      <button type="button" class="ar-card" data-aspect="3:4"><span class="ar-stage"><span class="ar-box ar-3-4"></span></span><strong>3:4</strong></button>
+                      <button type="button" class="ar-card" data-aspect="4:3"><span class="ar-stage"><span class="ar-box ar-4-3"></span></span><strong>4:3</strong></button>
+                      <button type="button" class="ar-card" data-aspect="2:3"><span class="ar-stage"><span class="ar-box ar-2-3"></span></span><strong>2:3</strong></button>
+                      <button type="button" class="ar-card" data-aspect="3:2"><span class="ar-stage"><span class="ar-box ar-3-2"></span></span><strong>3:2</strong></button>
+                      <button type="button" class="ar-card" data-aspect="21:9"><span class="ar-stage"><span class="ar-box ar-21-9"></span></span><strong>21:9</strong></button>
+                    </div>
+                  </div>
+                  <div class="img-pop-section">
+                    <div class="img-pop-head">
+                      <span>Örnekleme Adımı</span>
+                      <span class="img-step-badge" id="imgStepsBadge">24 adım</span>
+                    </div>
+                    <input type="range" id="imgStepsRange" class="img-steps-slider" min="8" max="50" step="1" value="24" />
+                    <div class="img-presets-row" id="imgStepsPresets">
+                      <button type="button" class="step-pre-btn" data-steps="12">Hızlı · 12</button>
+                      <button type="button" class="step-pre-btn" data-steps="20">Dengeli · 20</button>
+                      <button type="button" class="step-pre-btn" data-steps="24">Kaliteli · 24</button>
+                      <button type="button" class="step-pre-btn" data-steps="32">Ultra · 32</button>
+                      <button type="button" class="step-pre-btn" data-steps="44">Maks · 44</button>
+                    </div>
+                  </div>
+                  <div class="img-pop-foot" id="imgPopFoot">NoctQ V4 · Referans kimliği ve anatomiye en sadık mod</div>
+                </div>
+              </div>
+
+              <!-- Unified Tools & Permissions Dropdown -->
+              <div class="dropdown-wrap" id="toolsWrap">
+                <button class="pill-select tools-menu-btn" id="toolsMenuBtn" type="button" title="Araç ve izin ayarları">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="var(--bg-canvas)"/><circle cx="15" cy="12" r="2" fill="var(--bg-canvas)"/><circle cx="11" cy="18" r="2" fill="var(--bg-canvas)"/></svg>
+                  <span id="toolsBtnLabel">Araçlar</span>
+                  <span class="tools-yolo-dot" id="toolsYoloDot" hidden title="YOLO otonom mod aktif"></span>
+                </button>
+                <div class="glass-popover compact-menu-popover tools-popover" id="toolsPopover" hidden>
+                  <div class="pop-menu-head">Araçlar &amp; Yetkiler</div>
+                  <button class="pop-toggle-row" id="chipThinking" type="button">
+                    <div class="pop-mode-txt"><strong>Thinking</strong><span>Akıl yürütme adımları</span></div>
+                    <span class="pop-switch"></span>
+                  </button>
+                  <button class="pop-toggle-row danger" id="chipYolo" type="button">
+                    <div class="pop-mode-txt"><strong>YOLO</strong><span>Onaysız otonom çalıştır</span></div>
+                    <span class="pop-switch"></span>
+                  </button>
+                  <button class="pop-toggle-row" id="chipShell" type="button">
+                    <div class="pop-mode-txt"><strong>Shell</strong><span>PowerShell / terminal komutları</span></div>
+                    <span class="pop-switch"></span>
+                  </button>
+                  <button class="pop-toggle-row" id="chipAdb" type="button" hidden>
+                    <div class="pop-mode-txt"><strong>ADB</strong><span>Android cihaz / emülatör</span></div>
+                    <span class="pop-switch"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="composer-right">
+              <div class="dropdown-wrap ctx-wrap" id="ctxWrap">
+                <button class="ctx-pill" id="ctxCompactBtn" type="button" title="Bağlam penceresi detaylarını göster">
+                  <span id="ctxPctLabel">0%</span>
+                </button>
+              </div>
+              <label class="ghost-icon-btn upload-trigger" title="Dosya ekle (PDF, Word, Excel, kod, TXT, ZIP...)">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                <input type="file" id="fileInput" multiple hidden />
+              </label>
+              <label class="ghost-icon-btn upload-trigger" title="Görsel ekle (Vision / Referans)">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                <input type="file" id="imageInput" accept="image/*" multiple hidden />
+              </label>
+              <button class="ghost-icon-btn" id="btnScreenAnalyze" type="button" hidden title="Bağlı Android cihaz / emülatör ekranını yakala ve incele" aria-label="Bağlı Android cihaz / emülatör ekranını yakala ve incele">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </button>
+              <button class="ghost-icon-btn voice-mic-btn" id="voiceDictateBtn" type="button" title="Sesli yaz (Ctrl+Shift+M)" aria-label="Sesli yaz (Ctrl+Shift+M)">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              </button>
+              <button class="ghost-icon-btn voice-chat-btn" id="voiceChatBtn" type="button" title="Canlı Sesli Sohbet" aria-label="Canlı Sesli Sohbet">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="6" x2="8" y2="18"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="16" y1="6" x2="16" y2="18"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
+              </button>
+              <button class="stop-pill" id="stopBtn" type="button" hidden title="Durdur" aria-label="Durdur">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+              </button>
+              <button class="send-pill" id="sendBtn" type="button" title="Gönder (Enter)" aria-label="Gönder (Enter)">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="glass-popover ctx-popover" id="ctxPopover" hidden>
+            <div class="ctx-pop-head">
+              <span class="ctx-pop-title">Bağlam Penceresi</span>
+              <span class="ctx-pop-pct" id="ctxPopPct">0%</span>
+            </div>
+            <div class="ctx-pop-model" id="ctxPopModel">—</div>
+            <div class="ctx-bar-track">
+              <div class="ctx-bar-fill" id="ctxBarFill" style="width:0%"></div>
+            </div>
+            <div class="ctx-pop-ratio">
+              <span id="ctxPopUsed">0 token</span>
+              <span id="ctxPopMax">/ 65.536</span>
+            </div>
+            <div class="ctx-pop-grid">
+              <div class="ctx-stat"><span>Sistem &amp; Araçlar</span><strong id="ctxPopSys">0</strong></div>
+              <div class="ctx-stat"><span>Sohbet</span><strong id="ctxPopChat">0</strong></div>
+              <div class="ctx-stat"><span>Kalan Alan</span><strong id="ctxPopRem">0</strong></div>
+              <div class="ctx-stat"><span>Oturum Girdi / Çıktı</span><strong id="ctxPopIO">0 / 0</strong></div>
+              <div class="ctx-stat" id="ctxPopCacheRow" hidden><span>Önbellek (Cache)</span><strong id="ctxPopCache">0</strong></div>
+              <div class="ctx-stat" id="ctxPopCostRow" hidden><span>Tahmini Maliyet</span><strong id="ctxPopCost">$0.0000</strong></div>
+            </div>
+            <div class="ctx-pop-hint" id="ctxStatusLine">Sıkıştırma için en az 4 kullanıcı mesajı gerekli.</div>
+            <button class="ctx-compact-action" id="ctxRunCompactBtn" type="button" disabled>Bağlamı Sıkıştır (/compact)</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- COLLAPSIBLE RIGHT FROSTED INSPECTOR -->
+    <aside class="inspector" id="inspector" hidden>
+      <div class="inspector-head">
+        <span class="inspector-title" id="inspectorTitle">Görev Planı</span>
+        <button type="button" class="ghost-icon-btn" id="closeInspectorBtn" title="Kapat" aria-label="Kapat">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- TAB 1: PLAN & SUBAGENTS -->
+      <div class="insp-pane" id="panePlan">
+        <div class="insp-block">
+          <div class="insp-block-head">
+            <span>Adım Kontrol Listesi</span>
+            <span class="muted-stat" id="planProgressBadge">0/0</span>
+          </div>
+          <div class="vram-track"><div class="vram-fill mint" id="planProgressBar"></div></div>
+          <div class="plan-items" id="planList">
+            <div class="empty-state">Çok adımlı görevlerde ajan planı burada otomatik oluşur.</div>
+          </div>
+        </div>
+
+        <div class="insp-block">
+          <div class="insp-block-head">
+            <span>Paralel Alt Ajanlar</span>
+            <span class="muted-stat" id="subagentCountBadge">2 slot hazır</span>
+          </div>
+          <div class="subagent-list" id="subagentMonitor">
+            <div class="empty-state">Alt ajanlar başlatıldığında canlı durum burada izlenir.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: LIVE EMULATOR / VISION -->
+      <div class="insp-pane" id="paneScreen" hidden>
+        <div class="insp-block">
+          <div class="insp-block-head">
+            <span>Canlı Ekran Görüntüsü</span>
+            <button type="button" class="mini-action" id="btnQuickSnap">Yakala</button>
+          </div>
+          <div class="screen-frame" id="screenStage">
+            <div class="empty-state" id="screenPlaceholder">
+              Ekran görüntüsü yok.<br />Bağlı Android cihazı veya emülatörü <strong>Yakala</strong> ile çekin.
+            </div>
+            <img id="liveScreenImg" alt="Cihaz ekranı" hidden />
+            <div class="coord-badge" id="coordHud" hidden>X: 0 · Y: 0</div>
+          </div>
+          <div class="muted-caption" id="screenMeta">Bağlı cihaz kontrol edilmedi</div>
+          <div class="ws-actions">
+            <button type="button" class="subtle-btn" id="btnAnalyzeSnap">Ekrana Bak</button>
+            <button type="button" class="subtle-btn" id="btnAdbDevices">Cihazları Kontrol Et</button>
+          </div>
+          <details class="adb-help-box">
+            <summary>Nasıl kullanılır? (Opsiyonel)</summary>
+            <ol>
+              <li>Android telefon veya emülatörde <strong>Geliştirici Seçenekleri → USB Hata Ayıklama</strong>'yı aç.</li>
+              <li>Cihazı USB ile bağla (emülatör için <code>adb connect 127.0.0.1:5555</code>).</li>
+              <li><strong>Cihazları Kontrol Et</strong> ile bağlantıyı doğrula, alttaki <strong>ADB</strong> anahtarını açıp <strong>Yakala</strong>'ya bas.</li>
+            </ol>
+            <p>Mobil uygulama/emülatör testi yapmıyorsan bu özelliği kapalı bırakabilirsin.</p>
+          </details>
+        </div>
+      </div>
+
+      <!-- TAB 3: MCP QUICK INSPECTOR -->
+      <div class="insp-pane" id="paneMcp" hidden>
+        <div class="insp-block">
+          <div class="insp-block-head">
+            <span>Bağlı Sunucular</span>
+            <button type="button" class="mini-action" id="openMcpModalFromInsp">Stüdyo</button>
+          </div>
+          <div class="mcp-inline-list" id="mcpInlineList"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- APPROVAL MODAL -->
+  <div class="modal-overlay" id="confirmModal" hidden role="dialog" aria-modal="true" aria-label="İşlem onay penceresi">
+    <div class="modal-sheet modal-sm">
+      <div class="modal-top">
+        <span class="warn-pill">Onay Bekleniyor</span>
+        <button type="button" class="ghost-icon-btn" id="btnConfirmClose" title="Reddet" aria-label="Reddet">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <h3 class="modal-heading" id="confirmTitle">İşlemi onaylıyor musunuz?</h3>
+      <div class="modal-sub" id="confirmMeta"></div>
+      <pre class="code-box" id="confirmCode"></pre>
+      <div class="modal-foot">
+        <button type="button" class="subtle-btn danger" id="btnConfirmReject">Reddet</button>
+        <button type="button" class="subtle-btn" id="btnConfirmYolo">YOLO Aç &amp; Onayla</button>
+        <button type="button" class="primary-btn" id="btnConfirmApprove">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE CONVERSATION CONFIRM MODAL -->
+  <div class="modal-overlay" id="deleteConvModal" hidden role="dialog" aria-modal="true" aria-label="Sohbet silme onayı">
+    <div class="modal-sheet modal-xs">
+      <div class="modal-top">
+        <span class="danger-pill">Silme Onayı</span>
+        <button class="ghost-icon-btn" id="btnDelConvClose" type="button" title="Vazgeç" aria-label="Vazgeç">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <h3 class="modal-heading" id="delConvTitle">Bu sohbeti silmek istediğinize emin misiniz?</h3>
+      <div class="modal-sub" id="delConvMeta">Sohbet geçmişi ve kayıtlı alt ajan bağlamı kalıcı olarak kaldırılır.</div>
+      <div class="modal-foot">
+        <button class="subtle-btn" id="btnDelConvCancel" type="button">Vazgeç</button>
+        <button class="primary-btn danger-solid" id="btnDelConvConfirm" type="button">Evet, Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FILE EXPLORER MODAL -->
+  <div class="modal-overlay" id="fsModal" hidden role="dialog" aria-modal="true" aria-label="Çalışma alanı dosya gezgini">
+    <div class="modal-sheet modal-lg">
+      <div class="modal-top">
+        <h3>Çalışma Alanı Gezgini</h3>
+        <button type="button" class="ghost-icon-btn" id="closeFsModal" aria-label="Dosya gezginini kapat">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="fs-bar">
+        <button type="button" class="subtle-btn compact" id="fsUpBtn">Üst</button>
+        <input type="text" class="field-input" id="fsPathInput" placeholder="Klasör veya dosya yolu..." />
+        <button type="button" class="subtle-btn compact" id="fsGoBtn">Git</button>
+        <button type="button" class="primary-btn compact" id="fsSelectDirBtn">Klasörü Kilitle</button>
+      </div>
+      <div class="fs-columns">
+        <div class="fs-tree" id="fsList"></div>
+        <div class="fs-viewer">
+          <div class="fs-viewer-bar">
+            <span id="fsPreviewName">Dosya seçin</span>
+            <button type="button" class="mini-action" id="fsLockFileBtn" hidden>Bu Dosyayı Kilitle</button>
+          </div>
+          <pre class="code-box tall" id="fsPreviewCode">Önizlemek için soldan bir dosya seçin.</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MCP STUDIO MODAL -->
+  <div class="modal-overlay" id="mcpModal" hidden role="dialog" aria-modal="true" aria-label="MCP sunucu stüdyosu">
+    <div class="modal-sheet modal-xl">
+      <div class="modal-top">
+        <div class="mcp-head-left">
+          <h3>MCP Sunucu Stüdyosu</h3>
+          <span class="scope-mode-tag" id="mcpTotalBadge">0 araç</span>
+          <div class="seg-control mcp-nav-tabs" id="mcpModalTabs">
+            <button type="button" class="seg-item active" data-mtab="servers">Sunucular</button>
+            <button type="button" class="seg-item" data-mtab="add">+ Yeni MCP Ekle</button>
+            <button type="button" class="seg-item" data-mtab="json">JSON Düzenle</button>
+          </div>
+        </div>
+        <button class="ghost-icon-btn" id="closeMcpModal" type="button" aria-label="MCP stüdyosunu kapat">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- TAB 1: INSTALLED SERVERS & TOOLS -->
+      <div class="mcp-columns" id="mcpTabServers">
+        <div class="mcp-col">
+          <div class="side-label-row">
+            <span class="side-label">Kayıtlı &amp; Bağlı Sunucular</span>
+            <button type="button" class="mini-action" id="mcpJumpAddBtn">+ Yeni Ekle</button>
+          </div>
+          <div class="mcp-list" id="mcpServerList"></div>
+        </div>
+        <div class="mcp-col">
+          <div class="side-label-row">
+            <span class="side-label" id="mcpToolsHeaderLabel">Araç Kataloğu (Tümü)</span>
+            <button type="button" class="mini-action" id="mcpClearFilterBtn" hidden>Tümünü Göster</button>
+          </div>
+          <div class="fs-bar">
+            <input type="text" class="field-input" id="mcpToolSearchInput" placeholder="Araç ara (navigate, graph, android, github...)" />
+            <button type="button" class="subtle-btn compact" id="mcpToolSearchBtn">Ara</button>
+          </div>
+          <div class="mcp-list" id="mcpToolsList"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ADD NEW MCP SERVER (PRESETS + STDIO/HTTP + ENV/HEADERS) -->
+      <div class="mcp-add-pane" id="mcpTabAdd" hidden>
+        <div class="side-label">Hazır Şablonlar (Tek Tıkla Doldur)</div>
+        <div class="mcp-presets-grid" id="mcpPresetsGrid"></div>
+
+        <form class="mcp-pro-form" id="mcpAddForm">
+          <div class="mcp-form-grid">
+            <div class="field-group">
+              <label class="field-label" for="mcpAddName">Sunucu Adı</label>
+              <input type="text" class="field-input" id="mcpAddName" placeholder="ör. github, context7, filesystem" required />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Aktarım Türü (Transport)</label>
+              <div class="seg-control" id="mcpTransportTabs">
+                <button type="button" class="seg-item active" data-tr="stdio">STDIO Komut</button>
+                <button type="button" class="seg-item" data-tr="http">Streamable HTTP</button>
+                <button type="button" class="seg-item" data-tr="sse">SSE</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="mcpStdioFields" class="mcp-transport-box">
+            <div class="mcp-form-grid">
+              <div class="field-group">
+                <label class="field-label" for="mcpAddCommand">Komut</label>
+                <input type="text" class="field-input mono" id="mcpAddCommand" placeholder="npx, uvx, python veya node" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="mcpAddArgs">Argümanlar</label>
+                <input type="text" class="field-input mono" id="mcpAddArgs" placeholder="-y @modelcontextprotocol/server-github" />
+              </div>
+            </div>
+            <div class="kv-section">
+              <div class="side-label-row">
+                <span class="field-label">Ortam Değişkenleri (ENV / API Anahtarları)</span>
+                <button type="button" class="mini-action" id="mcpAddEnvRowBtn">+ Değişken Ekle</button>
+              </div>
+              <div class="kv-rows" id="mcpEnvRows"></div>
+            </div>
+          </div>
+
+          <div id="mcpHttpFields" class="mcp-transport-box" hidden>
+            <div class="field-group">
+              <label class="field-label" for="mcpAddUrl">Uzak MCP URL</label>
+              <input type="text" class="field-input mono" id="mcpAddUrl" placeholder="https://example.com/mcp veya http://127.0.0.1:8000/sse" />
+            </div>
+            <div class="kv-section">
+              <div class="side-label-row">
+                <span class="field-label">HTTP Üstbilgileri (Headers / Bearer Token)</span>
+                <button type="button" class="mini-action" id="mcpAddHeaderRowBtn">+ Header Ekle</button>
+              </div>
+              <div class="kv-rows" id="mcpHeaderRows"></div>
+            </div>
+          </div>
+
+          <div class="notice-line" id="mcpAddStatus" hidden></div>
+
+          <div class="mcp-form-foot">
+            <label class="inline-check">
+              <input type="checkbox" id="mcpAddSave" checked />
+              <span>mcp_servers.json dosyasına kalıcı kaydet</span>
+            </label>
+            <button type="submit" class="primary-btn compact" id="mcpAddSubmitBtn">Test Et ve Bağla</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- TAB 3: RAW JSON IMPORT & CONFIG EDITOR -->
+      <div class="mcp-json-pane" id="mcpTabJson" hidden>
+        <div class="modal-sub">
+          Standart <code>{"mcpServers": {...}}</code> JSON yapılandırmasını
+          buraya yapıştırabilir veya mevcut ayarları düzenleyebilirsiniz.
+        </div>
+        <textarea class="code-box json-editor" id="mcpJsonEditor" spellcheck="false"></textarea>
+        <div class="notice-line" id="mcpJsonStatus" hidden></div>
+        <div class="modal-foot">
+          <button type="button" class="subtle-btn compact" id="mcpJsonReloadBtn">Dosyadan Yenile</button>
+          <button type="button" class="primary-btn compact" id="mcpJsonSaveBtn">Doğrula ve Uygula</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT PROMPT & CHECKPOINT RESTORE MODAL -->
+  <div class="modal-overlay" id="editPromptModal" hidden role="dialog" aria-modal="true" aria-label="Mesaj düzenleme ve geri alma">
+    <div class="modal-sheet modal-sm">
+      <div class="modal-top">
+        <span class="scope-mode-tag">İstem Düzenle &amp; Yedekten Geri Al</span>
+        <button class="ghost-icon-btn" id="btnEditPromptClose" type="button" title="Vazgeç" aria-label="Vazgeç">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <h3 class="modal-heading">Mesajı Düzenle ve Bu Adımdan Devam Et</h3>
+      <div class="modal-sub" id="editPromptFilesInfo">
+        Bu mesajdan sonra değiştirilen veya oluşturulan dosyalar otomatik yedeğe geri döndürülür ve sohbet bu noktadan devam eder.
+      </div>
+      <textarea class="field-input edit-prompt-ta" id="editPromptInput" rows="5" placeholder="Yeni prompt metni..."></textarea>
+      <div class="modal-foot wrap-foot">
+        <button class="subtle-btn" id="btnEditPromptCancel" type="button">Vazgeç</button>
+        <button class="subtle-btn danger" id="btnEditPromptOnlyRevert" type="button">Yalnızca Dosyaları Geri Al</button>
+        <button class="primary-btn" id="btnEditPromptResend" type="button">Geri Al ve Gönder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE COMPANION CONNECTION MODAL -->
+  <div class="modal-overlay" id="mobileInfoModal" hidden role="dialog" aria-modal="true" aria-label="Mobil bağlantı ve QR eşleştirme">
+    <div class="modal-sheet modal-mobile">
+      <div class="modal-top">
+        <span class="scope-mode-tag">Mobil Bağlantı (Android · iOS · QR)</span>
+        <button class="ghost-icon-btn" id="btnMobileClose" type="button" title="Kapat" aria-label="Kapat">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <h3 class="modal-heading">QR Kod ile Android &amp; iOS Bağlantısı</h3>
+      <div class="modal-sub">
+        Telefon kamerasıyla QR kodu okut: <strong>Android</strong>&apos;de uygulama açılır veya APK iner; <strong>iPhone / iPad</strong>&apos;de Safari üzerinden Ana Ekrana Ekle (PWA) veya IPA kurulumu açılır.
+      </div>
+      <div class="seg-control mobile-qr-tabs" id="mobileQrTabs">
+        <button type="button" class="seg-item active" data-qrmode="pair">Bağlan</button>
+        <button type="button" class="seg-item" data-qrmode="apk">Android APK</button>
+        <button type="button" class="seg-item" data-qrmode="ios">iOS / iPhone</button>
+        <button type="button" class="seg-item" data-qrmode="web">Tarayıcı</button>
+      </div>
+      <div class="mobile-qr-grid">
+        <div class="mobile-qr-card">
+          <div class="mobile-qr-frame" id="mobileQrFrame">QR hazırlanıyor...</div>
+          <div class="mobile-qr-cap" id="mobileQrCap">Aynı Wi-Fi ağında kamerayla okutun</div>
+        </div>
+        <div class="mobile-qr-side">
+          <div class="mobile-apk-pill" id="mobileApkPill">Android APK kontrol ediliyor...</div>
+          <div class="mobile-apk-pill ios" id="mobileIosPill">iOS PWA hazır · IPA kontrol ediliyor...</div>
+          <div class="mobile-url-box">
+            <div>
+              <div class="side-label">Wi-Fi Yerel Adres</div>
+              <div class="mono-val" id="mobileLanUrl">—</div>
+            </div>
+            <button class="subtle-btn compact" id="btnCopyMobileUrl" type="button">Kopyala</button>
+          </div>
+          <div class="mobile-url-box" id="mobilePairUrlBox">
+            <div style="min-width:0;flex:1">
+              <div class="side-label">QR Bağlantı Linki</div>
+              <div class="mono-val trunc" id="mobilePairUrl">—</div>
+            </div>
+            <button class="subtle-btn compact" id="btnCopyPairUrl" type="button">Kopyala</button>
+          </div>
+          <div class="mobile-lan-warn" id="mobileLanWarn" hidden>
+            <span>LAN erişimi kapalı — telefondan bağlanmak için açın.</span>
+            <button class="primary-btn compact" id="btnMobileEnableLan" type="button">LAN Aç</button>
+          </div>
+          <div class="mobile-url-box" id="mobileAdbBox" hidden>
+            <div>
+              <div class="side-label">USB ADB Tünel Adresi</div>
+              <div class="mono-val" id="mobileUsbUrl">http://127.0.0.1:8787</div>
+            </div>
+            <button class="primary-btn compact" id="btnMobileAdbInstall" type="button" hidden>USB'den Kur &amp; Aç</button>
+          </div>
+          <div class="modal-sub" id="mobileAdbStatus" style="margin:0">Bağlantı kontrol ediliyor...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNIFIED SETTINGS & TOOLS MENU MODAL -->
+  <div class="modal-overlay" id="settingsMenuModal" hidden role="dialog" aria-modal="true" aria-label="Ayarlar ve araçlar menüsü">
+    <div class="modal-sheet modal-sm settings-menu-sheet">
+      <div class="modal-top">
+        <span class="scope-mode-tag">Ayarlar &amp; Araçlar</span>
+        <button class="ghost-icon-btn" id="closeSettingsMenuModal" type="button" title="Kapat" aria-label="Kapat">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="nav-list settings-menu-list">
+        <button class="nav-row" id="navOpenHub" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg>
+          <span>Model Mağazası</span>
+        </button>
+        <button class="nav-row" id="navOpenProviders" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2a4 4 0 0 1 4 4v2h1a3 3 0 0 1 0 6h-1v2a4 4 0 0 1-8 0v-2H7a3 3 0 0 1 0-6h1V6a4 4 0 0 1 4-4z"/></svg>
+          <span>Sağlayıcılar &amp; API</span>
+        </button>
+        <button class="nav-row" id="navOpenFiles" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          <span>Dosya Gezgini</span>
+        </button>
+        <button class="nav-row" id="navOpenMcp" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 22v-5M9 8V2M15 8V2M18 8v4a6 6 0 0 1-12 0V8h12z"/></svg>
+          <span>MCP Sunucuları</span>
+          <span class="nav-pill" id="navMcpCount">0</span>
+        </button>
+        <button class="nav-row" id="navOpenMobile" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/></svg>
+          <span>Mobil Uygulama</span>
+          <span class="nav-pill" id="navMobilePill">APK</span>
+        </button>
+        <label class="nav-row switch-item">
+          <span class="nav-row-left">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Düzenleme Onayı</span>
+          </span>
+          <input type="checkbox" class="ios-switch" id="toggleConfirmEdit" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODEL HUB MODAL (API & LOCAL) -->
+  <div class="modal-overlay" id="hubModal" hidden role="dialog" aria-modal="true" aria-label="Model mağazası">
+    <div class="modal-sheet modal-xl">
+      <div class="modal-top">
+        <div class="hub-title-group">
+          <span class="scope-mode-tag">Model Mağazası</span>
+          <span class="hub-title-sub" id="hubSubtitle">Bağlı API katalogları &amp; yerel GGUF modelleri</span>
+        </div>
+        <button class="ghost-icon-btn" id="closeHubModal" type="button" title="Kapat" aria-label="Kapat">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="seg-control" id="hubTabs">
+        <button class="seg-item active" data-htab="api" type="button">API &amp; Bulut</button>
+        <button class="seg-item" data-htab="discover" type="button">Yerel Keşfet</button>
+        <button class="seg-item" data-htab="installed" type="button">Kurulu</button>
+        <button class="seg-item" data-htab="downloads" type="button">İndirmeler</button>
+      </div>
+
+      <!-- API & CLOUD MODELS PANE -->
+      <div id="hubPaneApi" class="hub-pane hub-pane-tall">
+        <div class="hub-api-top">
+          <div class="hub-prov-pills" id="hubApiProvPills"></div>
+          <div class="hub-api-actions">
+            <button class="mini-action" id="hubApiRefreshBtn" type="button" title="Bağlı API kataloglarını canlı yenile">Yenile</button>
+            <button class="mini-action" id="hubApiConnectBtn" type="button">+ API Bağla</button>
+          </div>
+        </div>
+        <div class="hub-search-row">
+          <input type="text" id="hubApiSearchInput" class="conv-search" placeholder="Tüm API modellerinde ara (örn. claude, gpt-5, qwen, gemini, free)..." />
+          <select id="hubApiSortSelect" class="hub-sort-select" title="Sıralama">
+            <option value="recommended">Önerilen</option>
+            <option value="name">İsim (A–Z)</option>
+            <option value="context">Bağlam (Yüksek)</option>
+            <option value="price">Fiyat (Ucuz)</option>
+          </select>
+        </div>
+        <div class="hub-filter-row" id="hubApiFilters">
+          <button class="mini-action active" data-af="all" type="button">Tümü</button>
+          <button class="mini-action" data-af="enabled" type="button">Listede Seçili</button>
+          <button class="mini-action" data-af="favorite" type="button">Favori</button>
+          <button class="mini-action" data-af="vision" type="button">Vision</button>
+          <button class="mini-action" data-af="thinking" type="button">Düşünme</button>
+          <button class="mini-action" data-af="free" type="button">Ücretsiz</button>
+        </div>
+        <div class="hub-custom-row" id="hubApiCustomRow">
+          <select id="hubApiCustomProv" class="hub-sort-select" title="Özel model eklenecek sağlayıcı"></select>
+          <input type="text" id="hubApiCustomId" class="conv-search" placeholder="Özel Model ID ekle (örn. openai/gpt-4.1-mini veya özel endpoint modeli)..." />
+          <button class="subtle-btn compact" id="hubApiCustomAddBtn" type="button">+ Ekle &amp; Kullan</button>
+        </div>
+        <div class="api-summary-bar" id="hubApiSummary" hidden></div>
+        <div class="hub-error-banner" id="hubApiErrors" hidden></div>
+        <div class="hub-list hub-api-list" id="hubApiList"></div>
+      </div>
+
+      <!-- LOCAL DISCOVER PANE -->
+      <div id="hubPaneDiscover" class="hub-pane hub-pane-tall" hidden>
+        <div class="hub-hw-bar" id="hubHwBar">Donanım analiz ediliyor...</div>
+        <div class="hub-search-row">
+          <input type="text" id="hubSearchInput" class="conv-search" placeholder="HuggingFace'te GGUF ara (örn. Qwen3, Gemma, DeepSeek)..." />
+          <button class="primary-btn compact" id="hubSearchBtn" type="button">Ara</button>
+        </div>
+        <div class="hub-cat-row" id="hubCatRow">
+          <button class="mini-action active" data-cat="" type="button">Önerilen</button>
+          <button class="mini-action" data-cat="coding" type="button">Kodlama</button>
+          <button class="mini-action" data-cat="vision" type="button">Vision</button>
+          <button class="mini-action" data-cat="reasoning" type="button">Akıl Yürütme</button>
+          <button class="mini-action" data-cat="fast" type="button">Hızlı</button>
+          <button class="mini-action" data-cat="music" type="button">Müzik</button>
+        </div>
+        <div class="hub-list" id="hubResultsList"></div>
+        <div class="hub-repo-detail" id="hubRepoDetail" hidden></div>
+      </div>
+      <div id="hubPaneInstalled" class="hub-pane hub-pane-tall" hidden>
+        <div class="hub-list" id="hubInstalledList"></div>
+      </div>
+      <div id="hubPaneDownloads" class="hub-pane hub-pane-tall" hidden>
+        <div class="hub-list" id="hubDownloadsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROVIDERS & API MODAL -->
+  <div class="modal-overlay" id="providersModal" hidden role="dialog" aria-modal="true" aria-label="Sağlayıcılar, OAuth ve güvenlik">
+    <div class="modal-sheet modal-lg">
+      <div class="modal-top">
+        <span class="scope-mode-tag">Sağlayıcılar, OAuth &amp; Güvenlik</span>
+        <button class="ghost-icon-btn" id="closeProvidersModal" type="button" title="Kapat" aria-label="Kapat">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <h3 class="modal-heading">Yerel veya Bulut Model Bağlantısı</h3>
+      <div class="modal-sub">
+        API anahtarları ve OAuth belirteçleri işletim sistemi kasasında (Windows Credential Manager / DPAPI) şifreli saklanır. Bulut modeli seçtiğinizde yerel <code>llama-server</code> açılmaz (<strong>0 VRAM</strong>).
+      </div>
+      <div class="prov-quick-row">
+        <button class="primary-btn compact" id="btnOpenRouterOAuth" type="button">OpenRouter ile Giriş Yap (OAuth PKCE)</button>
+        <button class="subtle-btn compact" id="btnDiscoverLocal" type="button">Ollama / LM Studio Tara</button>
+      </div>
+      <div class="notice-line" id="provStatusLine" hidden></div>
+      <div class="prov-list" id="providersList"></div>
+      <div class="hub-hw-bar" id="securityLanBox">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <span><strong>Mobil / LAN Erişimi</strong> (Token korumalı)</span>
+          <button class="mini-action" id="btnToggleLan" type="button">Yükleniyor...</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIRST-RUN ONBOARDING MODAL -->
+  <div class="modal-overlay" id="onboardingModal" hidden role="dialog" aria-modal="true" aria-label="İlk kurulum">
+    <div class="modal-sheet modal-sm">
+      <div class="modal-top">
+        <span class="scope-mode-tag">Hoş Geldiniz</span>
+        <button class="ghost-icon-btn" id="closeOnboardingModal" type="button" title="Atla" aria-label="Atla">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <h3 class="modal-heading">LocalAI Studio Nasıl Çalışsın?</h3>
+      <div class="modal-sub">İstersen bilgisayarını hiç yormadan bulut hesabı/API bağlayabilir, istersen donanımına uygun yerel modeli tek tıkla indirebilirsin.</div>
+      <div class="hub-hw-bar" id="onboardHwSummary">Donanım taranıyor...</div>
+      <div class="prov-quick-row" style="margin-top:12px">
+        <button class="primary-btn" id="onboardPickCloud" type="button">Bulut / API Bağla (0 GB)</button>
+        <button class="subtle-btn" id="onboardPickLocal" type="button">Yerel Model İndir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX -->
+  <div class="modal-overlay" id="lightboxModal" hidden role="dialog" aria-modal="true" aria-label="Görsel önizleme">
+    <div class="lightbox-inner">
+      <div class="lightbox-tools">
+        <button class="subtle-btn compact" id="lightboxUseRefBtn" type="button">+ Prompta Ekle</button>
+        <a class="subtle-btn compact" id="lightboxDownloadBtn" href="#" download>İndir</a>
+        <button class="ghost-icon-btn lightbox-x" id="closeLightbox" type="button" aria-label="Önizlemeyi kapat">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <img id="lightboxImg" alt="Önizleme" />
+    </div>
+  </div>
+
+  <!-- REALTIME VOICE CHAT MODAL -->
+  <div class="voice-modal" id="voiceModal" hidden role="dialog" aria-modal="true" aria-label="Canlı sesli sohbet">
+    <div class="voice-modal-top">
+      <div class="voice-status-group">
+        <span class="voice-live-dot" id="voiceStateDot"></span>
+        <span class="voice-state-text" id="voiceStateText">Bağlanıyor...</span>
+        <span class="voice-latency-pill" id="voiceLatencyPill" hidden>— ms</span>
+      </div>
+      <div class="voice-top-actions">
+        <button type="button" class="voice-top-pill" id="voiceSkydiveBtn" title="Konuşurken ekranı ve fare/klavyeyi kontrol et">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <span>Skydive Canlı Ekran</span>
+        </button>
+        <button type="button" class="ghost-icon-btn" id="voiceSettingsToggleBtn" title="Ses ve Skydive ayarları" aria-label="Ses ve Skydive ayarları">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button type="button" class="ghost-icon-btn" id="voiceCloseBtn" title="Kapat (Esc)" aria-label="Kapat (Esc)">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="voice-stage">
+      <div class="voice-orb-wrap">
+        <canvas id="voiceOrbCanvas" width="320" height="320"></canvas>
+      </div>
+      <div class="voice-subtitles">
+        <div class="voice-sub-user" id="voiceSubtitleUser"></div>
+        <div class="voice-sub-assistant" id="voiceSubtitleAssistant">Konuşmaya başlayabilirsiniz...</div>
+        <div class="voice-tool-chip" id="voiceToolChip" hidden></div>
+      </div>
+      <div class="voice-error-bar" id="voiceErrorBar" hidden></div>
+    </div>
+
+    <div class="voice-settings-drawer" id="voiceSettingsDrawer" hidden>
+      <div class="voice-set-grid">
+        <label class="voice-set-field">
+          <span>STT (Ses Tanıma)</span>
+          <select id="voiceSttSelect" class="music-select">
+            <option value="local_pro">Pro Small+Large-v3 (En Doğru Türkçe)</option>
+            <option value="local_large">Yerel Large-v3 (Stüdyo Doğruluk)</option>
+            <option value="local_hybrid">Hibrit Base+Small (Hızlı, 0 VRAM)</option>
+            <option value="local_small">Yerel Small (Dengeli · 0 VRAM)</option>
+            <option value="local_base">Yerel Base (En Hızlı, Düşük Doğruluk)</option>
+            <option value="local_turbo">Yerel Turbo (800 MB · 0 VRAM)</option>
+            <option value="groq">Groq Whisper Large v3 Turbo (API)</option>
+            <option value="openai">OpenAI Whisper (API)</option>
+          </select>
+        </label>
+        <label class="voice-set-field">
+          <span>STT Cihazı (GPU/CPU)</span>
+          <select id="voiceDeviceSelect" class="music-select">
+            <option value="auto">Otomatik (CUDA / CPU)</option>
+            <option value="cpu">CPU (0 VRAM · Tüm PC'ler)</option>
+            <option value="cuda">NVIDIA CUDA (Hızlı GPU)</option>
+          </select>
+        </label>
+        <label class="voice-set-field">
+          <span>Hızlı Ses / Skydive Modeli</span>
+          <select id="voiceModelSelect" class="music-select">
+            <option value="">Aktif Sohbet Modeli</option>
+          </select>
+        </label>
+        <label class="voice-set-field">
+          <span>TTS (Seslendirme)</span>
+          <select id="voiceTtsSelect" class="music-select">
+            <option value="edge">Edge Neural (Ücretsiz Doğal)</option>
+            <option value="openai">OpenAI gpt-4o-mini-tts (API)</option>
+            <option value="offline">Çevrimdışı Sistem Sesi (SAPI5 / macOS / espeak)</option>
+          </select>
+        </label>
+        <label class="voice-set-field">
+          <span>Ses Seçimi</span>
+          <select id="voiceVoiceSelect" class="music-select"></select>
+        </label>
+        <label class="voice-set-field">
+          <span>Dil</span>
+          <select id="voiceLangSelect" class="music-select">
+            <option value="tr">Türkçe</option>
+            <option value="en">English</option>
+            <option value="auto">Otomatik Algıla</option>
+          </select>
+        </label>
+        <label class="voice-set-field">
+          <span>Konuşma Hızı</span>
+          <select id="voiceRateSelect" class="music-select">
+            <option value="-8%">Yavaş (-8%)</option>
+            <option value="+0%">Normal</option>
+            <option value="+6%">Akıcı (+6%)</option>
+            <option value="+12%">Hızlı (+12%)</option>
+            <option value="+22%">Çok Hızlı (+22%)</option>
+          </select>
+        </label>
+        <label class="voice-set-field">
+          <span>Sessizlik Eşiği (ms)</span>
+          <input type="number" id="voiceSilenceInput" class="music-select" min="220" max="1800" step="20" value="300" />
+        </label>
+      </div>
+      <div class="voice-set-checks">
+        <label class="inline-check"><input type="checkbox" id="voiceAutoSendCheck" /><span>Dikte bitince otomatik gönder</span></label>
+        <label class="inline-check"><input type="checkbox" id="voiceBargeInCheck" checked /><span>Söz kesme (Barge-in) açık</span></label>
+        <label class="inline-check"><input type="checkbox" id="skydiveAutoHideCheck" checked /><span>Skydive çalışırken pencereyi gizle</span></label>
+      </div>
+      <div class="voice-groq-bar" id="voiceGroqBanner" hidden>
+        <span id="voiceGroqText">Tüm PC'lerde <strong>~200 ms</strong> ücretsiz stüdyo Türkçe için <strong>Groq Whisper Large v3 Turbo</strong> bağlayabilirsin.</span>
+        <button type="button" class="mini-action" id="voiceConnectGroqBtn">Groq API Bağla</button>
+      </div>
+    </div>
+
+    <div class="voice-dock">
+      <button type="button" class="voice-ctrl-btn" id="voiceMuteBtn" title="Mikrofonu sustur / aç">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        <span id="voiceMuteLabel">Sustur</span>
+      </button>
+      <button type="button" class="voice-ctrl-btn accent" id="voiceInterruptBtn" hidden title="Konuşmayı kes ve sözü al">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        <span>Sözü Kes</span>
+      </button>
+      <button type="button" class="voice-ctrl-btn hangup" id="voiceEndBtn" title="Sesli sohbeti bitir">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        <span>Bitir</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="drop-overlay" id="dropOverlay" hidden>
+    <div class="drop-overlay-card">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+      <strong>Dosyaları veya görselleri buraya bırak</strong>
+      <span>PDF, Word, Excel, PowerPoint, kod, CSV, JSON, TXT, ZIP ve görseller desteklenir</span>
+    </div>
+  </div>
+
+  <!-- SKYDIVE SKILLS MEMORY MODAL -->
+  <div class="modal-overlay" id="skydiveSkillsModal" hidden role="dialog" aria-modal="true" aria-label="Skydive Beceri Hafızası">
+    <div class="modal-card sky-skills-modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Skydive Beceri Hafızası</h3>
+          <p class="sky-modal-sub">0 VRAM · SQLite FTS5 prosedürel hafıza — Skydive ve normal ajan yaptıkça öğrenir, hataları tekrarlamaz.</p>
+        </div>
+        <button type="button" class="ghost-icon-btn" id="closeSkySkillsModal" aria-label="Kapat">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="sky-stats-row" id="skySkillsStatsRow"></div>
+      <div class="sky-toolbar">
+        <input type="text" id="skySkillSearchInput" class="music-select" placeholder="Beceri veya uygulama ara (ör. youtube, powershell, hata)..." />
+        <select id="skySkillDomainFilter" class="music-select sky-domain-select">
+          <option value="all">Tüm Alanlar</option>
+          <option value="desktop">Masaüstü</option>
+          <option value="browser">Tarayıcı</option>
+          <option value="system">Sistem</option>
+          <option value="coding">Kodlama</option>
+        </select>
+        <button type="button" class="mini-action" id="skyImportAuditBtn" title="logs/skydive_audit.jsonl kayıtlarından tekrarlanan hataları öğren">Audit'ten Öğren</button>
+        <button type="button" class="primary-btn compact" id="skyToggleAddFormBtn">+ Yeni Beceri</button>
+      </div>
+      <div class="sky-add-form" id="skySkillAddForm" hidden>
+        <div class="sky-form-grid">
+          <input type="text" id="skyNewTitle" class="music-select" placeholder="Beceri başlığı (ör. Spotify şarkı açma)" />
+          <select id="skyNewDomain" class="music-select">
+            <option value="desktop">Masaüstü</option>
+            <option value="browser">Tarayıcı</option>
+            <option value="system">Sistem</option>
+            <option value="coding">Kodlama</option>
+          </select>
+          <input type="text" id="skyNewAppHint" class="music-select" placeholder="Uygulama ipucu (ör. spotify, youtube)" />
+        </div>
+        <textarea id="skyNewSteps" class="music-select sky-textarea" rows="3" placeholder="Adımlar (her satıra bir adım)..."></textarea>
+        <input type="text" id="skyNewPitfalls" class="music-select" placeholder="Dikkat / Öğrenilen ders (isteğe bağlı)" />
+        <div class="sky-form-actions">
+          <button type="button" class="mini-action" id="skyCancelAddBtn">Vazgeç</button>
+          <button type="button" class="primary-btn compact" id="skySaveNewSkillBtn">Kaydet</button>
+        </div>
+      </div>
+      <div class="sky-skills-list" id="skySkillsListHost"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=20261227_aurora1"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+# Cline (VS Code) icin Windows PreToolUse Hook Sablonu
+# Kullanim: Bu dosyayi hedef projenin ".clinerules\hooks\PreToolUse.ps1" konumuna kopyala
+# ve asagidaki $AllowedPaths listesini kendi dosya/klasorunle degistir.
+
+$ErrorActionPreference = 'Stop'
+
+# Yalnızca izin verilen tam dosya veya klasor yolları:
+$AllowedPaths = @(
+    "C:\path\to\your\project\README.md"
+)
+
+$rawInput = [Console]::In.ReadToEnd()
+if ([string]::IsNullOrWhiteSpace($rawInput)) {
+    Write-Output '{"cancel":false}'
+    exit 0
+}
+
+$data = $rawInput | ConvertFrom-Json
+$tool = $data.preToolUse.toolName
+$params = $data.preToolUse.parameters
+
+# Terminal komutlarini engelle (kapsam disina cikmasin)
+if ($tool -in @("execute_command", "bash", "run_command")) {
+    @{
+        cancel = $true
+        errorMessage = "Guvenlik kilidi: Terminal komutlari bu kapsamda engellendi."
+    } | ConvertTo-Json -Compress
+    exit 0
+}
+
+# Dosya yolu iceren parametreleri kontrol et
+$candidate = $null
+foreach ($key in @("path", "file_path", "target_file")) {
+    if ($params.$key) {
+        $candidate = [string]$params.$key
+        break
+    }
+}
+
+if ($candidate) {
+    try {
+        if ([System.IO.Path]::IsPathRooted($candidate)) {
+            $resolved = [System.IO.Path]::GetFullPath($candidate)
+        } else {
+            $baseDir = if ($data.workspaceRoots -and $data.workspaceRoots.Count -gt 0) { [string]$data.workspaceRoots[0] } else { (Get-Location).Path }
+            $resolved = [System.IO.Path]::GetFullPath((Join-Path $baseDir $candidate))
+        }
+    } catch {
+        @{ cancel = $true; errorMessage = "Gecersiz dosya yolu." } | ConvertTo-Json -Compress
+        exit 0
+    }
+
+    $ok = $false
+    foreach ($allowed in $AllowedPaths) {
+        $normAllowed = [System.IO.Path]::GetFullPath($allowed).TrimEnd('\')
+        if ($resolved -ieq $normAllowed -or $resolved.StartsWith($normAllowed + "\", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $ok = $true
+            break
+        }
+    }
+
+    if (-not $ok) {
+        @{
+            cancel = $true
+            errorMessage = "Erisim reddedildi: '$resolved' izinli kapsam disinda."
+        } | ConvertTo-Json -Compress
+        exit 0
+    }
+}
+
+Write-Output '{"cancel":false}'

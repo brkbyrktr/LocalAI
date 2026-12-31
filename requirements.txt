@@ -1,0 +1,34 @@
+httpx>=0.27.0
+starlette>=0.40.0
+uvicorn>=0.32.0
+websockets>=13.0
+openai>=1.50.0
+beautifulsoup4>=4.12.0
+pillow>=10.0.0
+pypdf>=4.0.0
+rich>=13.0.0
+mcp>=1.2.0
+keyring>=25.0.0
+segno>=1.6.0
+watchdog>=4.0.0
+pywebview>=5.4; sys_platform == "win32"
+pythonnet>=3.0.5; sys_platform == "win32"
+pystray>=0.19.5; sys_platform == "win32"
+pywin32>=306; sys_platform == "win32"
+pywinpty>=2.0.0; sys_platform == "win32"
+faster-whisper>=1.1.0
+edge-tts>=7.0.0
+sounddevice>=0.5.0
+numpy>=2.0.0
+onnxruntime>=1.20.0
+mss>=10.0.0
+uiautomation>=2.0.20; sys_platform == "win32"
+comtypes>=1.4.0; sys_platform == "win32"
+pyautogui>=0.9.54
+pytest>=8.0.0
+
+# Optional: Windows 11 native fast Turkish/English screen OCR (0 VRAM, auto-skipped on macOS/Linux)
+# pip install winrt-runtime winrt-Windows.Foundation winrt-Windows.Foundation.Collections winrt-Windows.Globalization winrt-Windows.Graphics.Imaging winrt-Windows.Media.Ocr winrt-Windows.Storage winrt-Windows.Storage.Streams
+
+# Optional: NVIDIA CUDA 12 acceleration for faster-whisper (NOT required on AMD/Intel/CPU-only PCs)
+# Install manually only on NVIDIA GPUs: pip install nvidia-cublas-cu12 nvidia-cudnn-cu12

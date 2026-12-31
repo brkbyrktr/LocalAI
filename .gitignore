@@ -1,0 +1,78 @@
+# Local user state, conversations & checkpoints
+conversations/
+checkpoints/
+ide_checkpoints/
+browser-profile/
+desktop-profile/
+captures/
+web_media/
+ui_state.json
+desktop_state.json
+desktop_config.json
+
+# Secrets & machine-specific configuration
+.env
+.env.*
+!.env.example
+security_config.json
+mcp_servers.json
+config/secrets.*.json
+config/permissions.json
+
+# Runtime caches & databases
+config/app_index_cache.json
+config/model_ctx_cache.json
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Models & model presets (download locally via Model Hub or Hugging Face)
+models/
+models-preset.ini
+
+# Large binaries & optional mobile builds
+bin/
+mobile/
+
+# External / third-party local tool checkouts
+tools/
+sqlmap-dev/
+sqlmap-out/
+sqmap_out/
+
+# Logs & agent self-dev artifacts
+logs/
+.self_dev/
+graphify-out/
+
+# Python virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node.js
+node_modules/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
