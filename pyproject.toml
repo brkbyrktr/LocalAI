@@ -10,6 +10,7 @@ keywords = ["ai-agent", "local-llm", "llama-cpp", "mcp", "vision", "voice-ai", "
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra"
 
 [tool.ruff]

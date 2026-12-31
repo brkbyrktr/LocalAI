@@ -67,4 +67,4 @@ jobs:
           print(f"Checked {len(files)} JavaScript files successfully.")
 
       - name: Run pytest
-        run: pytest -v --tb=short
+        run: python -m pytest -v --tb=short
