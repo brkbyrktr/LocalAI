@@ -1,0 +1,35 @@
+name: Feature Request
+description: Suggest a new capability, integration, or UI improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem or Goal
+      description: What problem does this solve, or what workflow would you like to enable?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Agent Core & Tools
+        - Web UI / Desktop Shell
+        - Integrated IDE Mode
+        - Skydive Desktop Control
+        - Voice Pipeline (STT/TTS/VAD)
+        - Image / Music Generation
+        - Model Hub & Providers
+        - MCP Integrations
+        - Mobile Connect
+        - Documentation / Other

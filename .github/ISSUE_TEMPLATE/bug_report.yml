@@ -1,0 +1,57 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in LocalAI Studio.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **LocalAI Studio**! Please make sure not to include any API keys, LAN tokens, or personal credentials.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened, and what did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to Reproduce
+      description: Clear steps to reproduce the issue.
+      placeholder: |
+        1. Start LocalAI Studio with ...
+        2. Enable ...
+        3. Run ...
+        4. See error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Logs / Screenshots
+      description: Paste any relevant traceback or console output (redact secrets and private paths).
+      render: shell
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux (Ubuntu/Debian)
+        - Linux (Other)
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware & Model Setup
+      description: GPU / VRAM, RAM, Python version, and active local or cloud model.
+      placeholder: "e.g., RTX 4070 12GB, 32GB RAM, Python 3.12, qwen3-coder-30b-a3b"
