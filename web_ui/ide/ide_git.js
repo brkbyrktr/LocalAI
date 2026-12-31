@@ -1,5 +1,13 @@
 // LocalAI Studio IDE — Full Git Source Control Panel
 
+function escAttr(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 export class IdeGitPanel {
   constructor(opts) {
     this.listEl = opts.listEl;
@@ -23,7 +31,7 @@ export class IdeGitPanel {
 
     if (this.branchSelect && br.ok) {
       this.branchSelect.innerHTML = (br.branches || [])
-        .map((b) => `<option value="${b.name}" ${b.current ? "selected" : ""}>${b.name}</option>`)
+        .map((b) => `<option value="${escAttr(b.name)}" ${b.current ? "selected" : ""}>${escAttr(b.name)}</option>`)
         .join("");
     }
     if (!this.listEl) return;
@@ -41,14 +49,16 @@ export class IdeGitPanel {
         : `<button class="ide-icon-btn" data-gact="stage-all" title="Tümünü ekle">+</button>`;
       html += `<div class="ide-git-sec-hdr"><span>${title} (${items.length})</span>${bulk}</div>`;
       for (const it of items) {
+        const safeRel = escAttr(it.rel);
+        const safeName = escAttr(it.rel.replace(/\/+$/, "").split("/").pop() || it.rel);
         const btns = kind === "staged"
-          ? `<button class="ide-icon-btn" data-gact="unstage" data-rel="${it.rel}" title="Unstage">−</button>`
-          : `<button class="ide-icon-btn" data-gact="stage" data-rel="${it.rel}" title="Stage">+</button>` +
-            `<button class="ide-icon-btn" data-gact="discard" data-untracked="${kind === "untracked" ? "1" : "0"}" data-rel="${it.rel}" title="Geri al">↩</button>`;
+          ? `<button class="ide-icon-btn" data-gact="unstage" data-rel="${safeRel}" title="Unstage">−</button>`
+          : `<button class="ide-icon-btn" data-gact="stage" data-rel="${safeRel}" title="Stage">+</button>` +
+            `<button class="ide-icon-btn" data-gact="discard" data-untracked="${kind === "untracked" ? "1" : "0"}" data-rel="${safeRel}" title="Geri al">↩</button>`;
         html +=
-          `<div class="ide-git-item" data-open-diff="${it.rel}" data-staged="${kind === "staged" ? "1" : "0"}">` +
-          `<span class="ide-git-tag ide-git-${it.status[0]}">${it.status}</span>` +
-          `<span class="ide-git-item-name" title="${it.rel}">${(it.rel.replace(/\/+$/, "").split("/").pop() || it.rel).replace(/</g, "&lt;")}</span>` +
+          `<div class="ide-git-item" data-open-diff="${safeRel}" data-staged="${kind === "staged" ? "1" : "0"}">` +
+          `<span class="ide-git-tag ide-git-${escAttr(it.status[0])}">${escAttr(it.status)}</span>` +
+          `<span class="ide-git-item-name" title="${safeRel}">${safeName}</span>` +
           `<span class="ide-git-item-btns">${btns}</span></div>`;
       }
     };
@@ -86,7 +96,7 @@ export class IdeGitPanel {
 
     if (this.historyEl && hist.ok) {
       this.historyEl.innerHTML = (hist.commits || [])
-        .map((c) => `<div class="ide-git-commit-row" title="${c.subject}"><strong>${c.subject.replace(/</g, "&lt;")}</strong><span>${c.short} · ${c.author} · ${c.date}</span></div>`)
+        .map((c) => `<div class="ide-git-commit-row" title="${escAttr(c.subject)}"><strong>${escAttr(c.subject)}</strong><span>${escAttr(c.short)} · ${escAttr(c.author)} · ${escAttr(c.date)}</span></div>`)
         .join("");
     }
   }

@@ -42,6 +42,7 @@ Tek bir çatı altında **kapsam kilitli kodlama ajanı**, **web stüdyosu ve ye
 - **Etkileşimli PTY terminal** (`core/ide_terminal.py`): Windows'ta `pywinpty` (ConPTY), macOS/Linux'ta yerel PTY.
 - **Git ve kontrol noktaları** (`core/ide_git.py`, `core/ide_workspace.py`): status, diff, stage/unstage, commit, blame, gutter göstergeleri, dal değiştirme, AI commit mesajı ve geri alınabilir checkpoint'ler.
 - **LSP & AI düzenleme** (`core/ide_lsp.py`, `core/ide_ai.py`): tanılama, sembol özeti (outline), satır içi düzenleme, kod tamamlama ve `@` bahsetmeleri.
+- **Eklenti Mağazası (Open VSX & `.vsix`)** (`core/ide_extensions.py`, `web_ui/ide/ide_extensions.js`): **Open VSX** veya yerel `.vsix` dosyalarından eklenti arama/kurma; Monaco içinde canlı tema, snippet ve dil etkinleştirme (Zip-Slip ve alan adı doğrulama korumalı).
 
 ### Skydive Masaüstü Kontrolü & Beceri Belleği
 - **Çok modlu ekran algılama** (`core/skydive_engine.py`, `core/desktop_*.py`): hızlı `mss` ekran yakalama, UI Automation (UIA), OCR (Windows 11'de isteğe bağlı 0 VRAM WinRT OCR) ve işaretli öğe hedefleme.

@@ -151,6 +151,9 @@ export class IdeAiBridge {
             selected: sel.text, prefix, suffix,
           }),
         });
+        if (!resp.ok || !resp.body) {
+          throw new Error(`HTTP ${resp.status}: Satır içi düzenleme yanıtı alınamadı.`);
+        }
         const reader = resp.body.getReader();
         const dec = new TextDecoder();
         let buf = "";
@@ -164,7 +167,8 @@ export class IdeAiBridge {
             if (!ln.startsWith("data:")) continue;
             const raw = ln.slice(5).trim();
             if (!raw || raw === "[DONE]") continue;
-            const ev = JSON.parse(raw);
+            let ev;
+            try { ev = JSON.parse(raw); } catch { continue; }
             if (ev.error) throw new Error(ev.error);
             if (ev.delta) { acc += ev.delta; prev.textContent = acc; }
           }

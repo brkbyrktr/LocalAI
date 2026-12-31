@@ -1,5 +1,13 @@
 // LocalAI Studio IDE — Multi-Tab & Split ConPTY Terminal (xterm.js)
 
+function escHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 async function loadUmdScriptBypassAmd(src) {
   if (document.querySelector(`script[data-umd-src="${src}"]`)) return;
   const code = await fetch(src).then((r) => {
@@ -40,7 +48,7 @@ export class IdeTerminalManager {
     this.shellSelect = opts.shellSelect;
     this.onOpenFile = opts.onOpenFile || (() => {});
     this.onSendToAi = opts.onSendToAi || (() => {});
-    this.sessions = []; // { sid, label, term, fit, ws, paneEl }
+    this.sessions = []; // { sid, label, backend, term, fit, ws, paneEl }
     this.activeSid = "";
     this.splitMode = false;
     this._ready = false;
@@ -54,9 +62,19 @@ export class IdeTerminalManager {
     await loadUmdScriptBypassAmd("/static/vendor/xterm/addon-web-links.js");
     const sh = await fetch("/api/ide/shells").then((r) => r.json()).catch(() => ({ shells: [] }));
     if (this.shellSelect && sh.shells?.length) {
-      this.shellSelect.innerHTML = sh.shells.map((s) => `<option value="${s.id}">${s.label}</option>`).join("");
+      this.shellSelect.innerHTML = sh.shells
+        .map((s) => `<option value="${escHtml(s.id)}">${escHtml(s.label)}</option>`)
+        .join("");
     }
     this._ready = true;
+  }
+
+  _safeFit(sess) {
+    if (!sess || sess.paneEl.hidden) return;
+    if (sess.paneEl.clientWidth < 40 || sess.paneEl.clientHeight < 40) return;
+    try {
+      sess.fit.fit();
+    } catch {}
   }
 
   async createTerminal(shellId = "", initialCmd = "") {
@@ -78,35 +96,92 @@ export class IdeTerminalManager {
       fontFamily: '"Cascadia Code", "JetBrains Mono", Consolas, monospace',
       fontSize: 12.5,
       cursorBlink: true,
-      scrollback: 3000,
+      scrollback: 5000,
+      convertEol: false,
+      windowsMode: false,
     });
     const fit = new window.FitAddon.FitAddon();
     term.loadAddon(fit);
     if (window.WebLinksAddon?.WebLinksAddon) term.loadAddon(new window.WebLinksAddon.WebLinksAddon());
     term.open(paneEl);
-    fit.fit();
 
-    const sid = Math.random().toString(36).slice(2, 10);
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    const qs = new URLSearchParams({ sid, shell: chosenShell, cols: String(term.cols), rows: String(term.rows) });
-    const ws = new WebSocket(`${proto}://${location.host}/ws/terminal?${qs.toString()}`);
-
-    const sess = { sid, label: chosenShell || "Shell", term, fit, ws, paneEl };
+    const sess = { sid: Math.random().toString(36).slice(2, 10), label: chosenShell || "Shell", backend: "", term, fit, ws: null, paneEl, initSent: false };
     this.sessions.push(sess);
+    this.activeSid = sess.sid;
+    this.applyVisibility();
+    this._safeFit(sess);
 
+    // VS Code-style Ctrl+C (copy if selection exists, else SIGINT) & Ctrl+V paste
+    term.attachCustomKeyEventHandler((ev) => {
+      if (ev.type !== "keydown") return true;
+      const k = ev.key.toLowerCase();
+      if (ev.ctrlKey && !ev.altKey && k === "c") {
+        const sel = term.getSelection();
+        if (sel && (ev.shiftKey || sel.length > 0)) {
+          navigator.clipboard?.writeText(sel).catch(() => {});
+          term.clearSelection();
+          return false;
+        }
+        return true;
+      }
+      if (ev.ctrlKey && !ev.altKey && k === "v") {
+        if (navigator.clipboard?.readText) {
+          navigator.clipboard.readText().then((txt) => {
+            if (txt && sess.ws?.readyState === 1) {
+              sess.ws.send(JSON.stringify({ type: "in", data: txt }));
+            }
+          }).catch(() => {});
+          return false;
+        }
+        return true;
+      }
+      return true;
+    });
+
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    const qs = new URLSearchParams({
+      sid: sess.sid,
+      shell: chosenShell,
+      cols: String(term.cols || 100),
+      rows: String(term.rows || 28),
+    });
+    const ws = new WebSocket(`${proto}://${location.host}/ws/terminal?${qs.toString()}`);
+    sess.ws = ws;
+
+    ws.onopen = () => {
+      this._safeFit(sess);
+      if (ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: "resize", cols: term.cols || 100, rows: term.rows || 28 }));
+      }
+    };
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data);
-        if (msg.type === "meta" && msg.info?.label) {
-          sess.label = msg.info.label;
+        if (msg.type === "meta" && msg.info) {
+          if (msg.info.label) sess.label = msg.info.label;
+          if (msg.info.backend) sess.backend = msg.info.backend;
           this.renderTabs();
-          if (initialCmd) {
-            setTimeout(() => ws.readyState === 1 && ws.send(JSON.stringify({ type: "in", data: `${initialCmd}\r` })), 180);
+          if (msg.info.backend === "subprocess" && msg.info.fallback_reason) {
+            term.write(`\r\n\x1b[33m[Uyarı] ConPTY kullanılamadı (${msg.info.fallback_reason}); uyumluluk modunda çalışıyor.\x1b[0m\r\n`);
+          }
+          if (initialCmd && !sess.initSent) {
+            sess.initSent = true;
+            setTimeout(() => ws.readyState === 1 && ws.send(JSON.stringify({ type: "in", data: `${initialCmd}\r` })), 220);
           }
         } else if (msg.type === "out") {
           term.write(msg.data || "");
         }
       } catch {}
+    };
+    ws.onerror = () => {
+      term.write("\r\n\x1b[31m[Terminal bağlantısı kurulamadı]\x1b[0m\r\n");
+    };
+    ws.onclose = (ev) => {
+      if (ev.code === 4403) {
+        term.write("\r\n\x1b[33m[Terminal yalnızca yerel bilgisayardan kullanılabilir]\x1b[0m\r\n");
+      } else if (this.sessions.some((s) => s.sid === sess.sid) && ev.code !== 1000 && ev.code !== 1005) {
+        term.write("\r\n\x1b[90m[Terminal bağlantısı kesildi]\x1b[0m\r\n");
+      }
     };
     term.onData((data) => {
       if (ws.readyState === 1) ws.send(JSON.stringify({ type: "in", data }));
@@ -122,8 +197,6 @@ export class IdeTerminalManager {
       if (m) this.onOpenFile(m[1].replace(/\\/g, "/"), Number(m[2]), 1);
     });
 
-    this.activeSid = sid;
-    this.applyVisibility();
     this.renderTabs();
     term.focus();
     return sess;
@@ -131,7 +204,7 @@ export class IdeTerminalManager {
 
   runCommand(cmd) {
     const cur = this.sessions.find((s) => s.sid === this.activeSid);
-    if (!cur || cur.ws.readyState !== 1) return this.createTerminal("", cmd);
+    if (!cur || !cur.ws || cur.ws.readyState !== 1) return this.createTerminal("", cmd);
     cur.ws.send(JSON.stringify({ type: "in", data: `${cmd}\r` }));
     cur.term.focus();
   }
@@ -156,10 +229,13 @@ export class IdeTerminalManager {
     const idx = this.sessions.findIndex((s) => s.sid === sid);
     if (idx < 0) return;
     const s = this.sessions[idx];
-    try { s.ws.send(JSON.stringify({ type: "kill" })); s.ws.close(); } catch {}
+    this.sessions.splice(idx, 1);
+    try {
+      if (s.ws?.readyState === 1) s.ws.send(JSON.stringify({ type: "kill" }));
+      s.ws?.close(1000);
+    } catch {}
     s.term.dispose();
     s.paneEl.remove();
-    this.sessions.splice(idx, 1);
     if (this.activeSid === sid) this.activeSid = this.sessions[this.sessions.length - 1]?.sid || "";
     this.applyVisibility();
     this.renderTabs();
@@ -167,9 +243,7 @@ export class IdeTerminalManager {
 
   fitAll() {
     for (const s of this.sessions) {
-      if (!s.paneEl.hidden) {
-        try { s.fit.fit(); } catch {}
-      }
+      this._safeFit(s);
     }
   }
 
@@ -186,7 +260,10 @@ export class IdeTerminalManager {
   renderTabs() {
     if (!this.tabsEl) return;
     this.tabsEl.innerHTML = this.sessions
-      .map((s) => `<div class="ide-term-chip${s.sid === this.activeSid ? " active" : ""}" data-tsid="${s.sid}"><span>${s.label}</span><button type="button" class="ide-tab-close" data-tkill="${s.sid}">×</button></div>`)
+      .map((s) => {
+        const title = s.backend ? `${s.label} (${s.backend})` : s.label;
+        return `<div class="ide-term-chip${s.sid === this.activeSid ? " active" : ""}" data-tsid="${escHtml(s.sid)}" title="${escHtml(title)}"><span>${escHtml(s.label)}</span><button type="button" class="ide-tab-close" data-tkill="${escHtml(s.sid)}">×</button></div>`;
+      })
       .join("");
     this.tabsEl.querySelectorAll("[data-tsid]").forEach((el) => {
       el.onclick = (e) => {

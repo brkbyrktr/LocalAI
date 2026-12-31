@@ -2463,7 +2463,7 @@ class AgentSession:
                     except Exception as exc:
                         if run_cid == self.conversation_id:
                             self.broadcast({"type": "status", "level": "error", "text": f"{exc}"})
-                            self.broadcast({"type": "turn_done", "text": f"{exc}", "cancelled": False})
+                            self.broadcast({"type": "turn_done", "text": "", "cancelled": False})
                         break
 
                     saved_ui_imgs: list[str] = []

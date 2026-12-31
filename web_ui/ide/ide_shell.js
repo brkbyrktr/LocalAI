@@ -1,18 +1,19 @@
 // LocalAI Studio IDE — Master Shell Orchestrator (Lazy Loaded on Chat <-> IDE Switch)
 
-import { IdeEditorManager } from "./ide_editor.js?v=20261223_mobfix2";
+import { IdeEditorManager } from "./ide_editor.js?v=20261231_ext1";
 import { IdeExplorer } from "./ide_explorer.js";
-import { IdeGitPanel } from "./ide_git.js?v=20261223_ide3";
-import { IdeTerminalManager } from "./ide_terminal.js?v=20261223_ide2";
+import { IdeGitPanel } from "./ide_git.js?v=20261231_ext1";
+import { IdeTerminalManager } from "./ide_terminal.js?v=20261231_ext1";
 import { IdePalette } from "./ide_palette.js";
-import { IdePanels } from "./ide_panels.js?v=20261223_brandclean1";
-import { IdeAiBridge } from "./ide_ai_bridge.js";
+import { IdePanels } from "./ide_panels.js?v=20261231_ext1";
+import { IdeAiBridge } from "./ide_ai_bridge.js?v=20261231_ext1";
+import { IdeExtensionsPanel } from "./ide_extensions.js?v=20261231_ext1";
 
 function loadIdeCss() {
   if (document.querySelector('link[href*="/static/ide/ide.css"]')) return;
   const l = document.createElement("link");
   l.rel = "stylesheet";
-  l.href = "/static/ide/ide.css?v=20261223_uxaudit1";
+  l.href = "/static/ide/ide.css?v=20261231_ext1";
   l.setAttribute("data-ide-css", "1");
   document.head.appendChild(l);
 }
@@ -72,6 +73,10 @@ class LocalAiIdeShell {
             </button>
             <button type="button" class="ide-act-btn" data-side="run" title="Çalıştır & Görevler">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </button>
+            <button type="button" class="ide-act-btn" data-side="extensions" title="Eklentiler (Open VSX & .vsix)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="M17.5 14v7M14 17.5h7"/></svg>
+              <span class="ide-act-badge" id="ideExtBadge" hidden>0</span>
             </button>
           </div>
           <div class="ide-act-group">
@@ -149,6 +154,26 @@ class LocalAiIdeShell {
           <div class="ide-side-pane" id="ideSideRun" hidden>
             <div class="ide-side-head"><span>Çalıştır &amp; Görevler</span></div>
             <div class="ide-list-scroll" id="ideRunList"></div>
+          </div>
+
+          <div class="ide-side-pane" id="ideSideExtensions" hidden>
+            <div class="ide-side-head">
+              <span>Eklentiler</span>
+              <div class="ide-head-actions">
+                <button type="button" class="ide-icon-btn" id="ideExtVsixBtn" title=".vsix Dosyasından Kur">⇪</button>
+                <button type="button" class="ide-icon-btn" id="ideExtRefreshBtn" title="Yenile">↻</button>
+              </div>
+            </div>
+            <div class="ide-ext-toolbar">
+              <input id="ideExtSearch" class="ide-input" placeholder="Open VSX eklenti ara (tema, snippet…)" />
+              <div class="ide-ext-tabs">
+                <button type="button" class="ide-btab active" data-ext-tab="marketplace">Mağaza</button>
+                <button type="button" class="ide-btab" data-ext-tab="installed">Kurulu</button>
+              </div>
+              <div class="ide-ext-chips" id="ideExtChips"></div>
+              <input type="file" id="ideExtVsixInput" accept=".vsix,.zip" hidden />
+            </div>
+            <div class="ide-list-scroll" id="ideExtList"></div>
           </div>
 
           <div class="ide-side-pane" id="ideSideSettings" hidden>
@@ -288,6 +313,7 @@ class LocalAiIdeShell {
       previewUrlInput: q("#idePreviewUrl"),
       getConfig: () => this.cfg,
       getModels: () => window.state?.serverState?.models || [],
+      getExtensionThemes: () => this.editorMgr.getExtensionThemes(),
       onOpenFile: (rel, l, c) => this.openFile(rel, l, c),
       onOpenDiff: (t, o, m) => this.editorMgr.openDiff(t, o, m),
       onRunCommand: (cmd) => { this._setBottomTab("terminal"); q("#ideBottomPanel").hidden = false; q("#ideSashBottom").hidden = false; this.terminals.runCommand(cmd); },
@@ -344,6 +370,25 @@ class LocalAiIdeShell {
       onNotify: (lvl, msg) => this._notify(lvl, msg),
     });
 
+    this.extensions = new IdeExtensionsPanel({
+      rootEl: q("#ideSideExtensions"),
+      searchInput: q("#ideExtSearch"),
+      listEl: q("#ideExtList"),
+      chipsEl: q("#ideExtChips"),
+      vsixInput: q("#ideExtVsixInput"),
+      onContributionsChanged: (c) => {
+        this.editorMgr.applyExtensionContributions(c);
+        if (this.sideTab === "settings") this.panels.loadSettingsAndLsp();
+      },
+      onNotify: (lvl, msg) => this._notify(lvl, msg),
+      onBadgeCount: (n) => {
+        const b = q("#ideExtBadge");
+        if (!b) return;
+        b.hidden = n <= 0;
+        b.textContent = n > 99 ? "99+" : String(n);
+      },
+    });
+
     this.palette = new IdePalette({
       onOpenFile: (rel, l, c) => this.openFile(rel, l, c),
       getActiveRel: () => this.editorMgr.getActiveTab()?.rel || "",
@@ -358,6 +403,7 @@ class LocalAiIdeShell {
         { label: "Yeni Terminal", hint: "ConPTY", run: () => { this._setBottomTab("terminal"); this.terminals.createTerminal(); } },
         { label: "Terminali Böl", hint: "Split", run: () => this.terminals.toggleSplit() },
         { label: "Canlı Web Önizlemeyi Aç", hint: "Preview", run: () => this.panels.openPreview("http://127.0.0.1:3000") },
+        { label: "Eklentiler (Open VSX & .vsix)", hint: "Extensions", run: () => this._setSideTab("extensions") },
         { label: "Git Yenile", hint: "SCM", run: () => { this._setSideTab("git"); this.git.refresh(); } },
         { label: "AI ile Commit Mesajı Oluştur", hint: "Git", run: () => { this._setSideTab("git"); this.git.generateAiCommitMsg(); } },
         { label: "Tab FIM Otomatik Tamamlama Aç / Kapat", hint: "AI", run: () => this.updateConfig({ fim_enabled: !this.cfg.fim_enabled }) },
@@ -365,6 +411,11 @@ class LocalAiIdeShell {
         { label: "Tema: GitHub Dark", hint: "Theme", run: () => this.updateConfig({ theme: "github-dark" }) },
         { label: "Tema: One Dark Pro", hint: "Theme", run: () => this.updateConfig({ theme: "one-dark" }) },
         { label: "Tema: Light Studio", hint: "Theme", run: () => this.updateConfig({ theme: "light-studio" }) },
+        ...this.editorMgr.getExtensionThemes().map((t) => ({
+          label: `Tema: ${t.label}`,
+          hint: "Extension",
+          run: () => this.updateConfig({ theme: t.id }),
+        })),
         { label: "LSP ve Ayarlar", hint: "Config", run: () => this._setSideTab("settings") },
       ],
     });
@@ -438,6 +489,19 @@ class LocalAiIdeShell {
     q("#ideTermSplitBtn").onclick = () => this.terminals.toggleSplit();
     q("#ideTermClearBtn").onclick = () => this.terminals.clearActive();
     q("#ideTermAiBtn").onclick = () => this.terminals.sendSelectionToAi();
+
+    // Extensions
+    q("#ideExtSearch").oninput = (e) => this.extensions.debouncedSearch(e.target.value);
+    q("#ideExtRefreshBtn").onclick = () => (this.extensions.mode === "installed" ? this.extensions.loadInstalled() : this.extensions.loadMarketplace(q("#ideExtSearch").value));
+    q("#ideExtVsixBtn").onclick = () => q("#ideExtVsixInput").click();
+    q("#ideExtVsixInput").onchange = (e) => {
+      const f = e.target.files?.[0];
+      if (f) this.extensions.uploadVsix(f);
+      e.target.value = "";
+    };
+    this.root.querySelectorAll("[data-ext-tab]").forEach((b) => {
+      b.onclick = () => this.extensions.setMode(b.dataset.extTab);
+    });
 
     // Statusbar shortcuts
     q("#ideSbBranch").onclick = () => this._setSideTab("git");
@@ -526,11 +590,12 @@ class LocalAiIdeShell {
     this.root.querySelector("#ideSashLeft").hidden = false;
     this.sideTab = tab;
     this.root.querySelectorAll(".ide-act-btn[data-side]").forEach((b) => b.classList.toggle("active", b.dataset.side === tab));
-    ["explorer", "search", "git", "run", "settings"].forEach((k) => {
+    ["explorer", "search", "git", "run", "extensions", "settings"].forEach((k) => {
       this.root.querySelector(`#ideSide${k[0].toUpperCase()}${k.slice(1)}`).hidden = k !== tab;
     });
     if (tab === "git") this.git.refresh();
     if (tab === "run") this.panels.loadRunConfigs();
+    if (tab === "extensions") this.extensions.init();
     if (tab === "settings") this.panels.loadSettingsAndLsp();
   }
 
@@ -600,6 +665,10 @@ class LocalAiIdeShell {
           const msg = JSON.parse(ev.data);
           if (msg.type === "ide_ready") this.panels.updateCheckpoints(msg.checkpoints || []);
           else if (msg.type === "checkpoints_updated") this.panels.updateCheckpoints(msg.items || []);
+          else if (msg.type === "extensions_updated") {
+            if (msg.contributions) this.editorMgr.applyExtensionContributions(msg.contributions);
+            if (this.sideTab === "extensions") this.extensions.loadInstalled();
+          }
           else if (msg.type === "fs_change") {
             this.editorMgr.handleExternalChange(msg.files || []);
             if (this.active) { this.explorer.refresh(); this.git.refresh(); }
@@ -658,6 +727,10 @@ class LocalAiIdeShell {
         this.explorer.refresh(),
         this.git.refresh(),
       ]);
+      fetch("/api/ide/extensions/contributions").then((r) => r.json()).then((d) => {
+        if (d.ok && d.contributions) this.editorMgr.applyExtensionContributions(d.contributions);
+      }).catch(() => {});
+      this.extensions.loadInstalled().catch(() => {});
       if (!this.terminals.sessions.length && !this.root.querySelector("#ideBottomPanel").hidden) {
         this.terminals.createTerminal();
       } else {

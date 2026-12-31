@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -16,7 +17,15 @@ from typing import Any, Callable
 
 from core import paths as core_paths
 
+LOG = logging.getLogger("localai.ide_terminal")
 LOCAL_URL_RE = re.compile(r"https?://(?:127\.0\.0\.1|localhost|0\.0\.0\.0):(\d{2,5})(?:/[^\s\"'<>]*)?", re.IGNORECASE)
+
+
+def _build_shell_argv(shell_id: str, shell_exe: str) -> list[str]:
+    """Build unquoted argv list suitable for pywinpty 3.x ConPTY and POSIX PTY."""
+    if shell_id in ("pwsh", "powershell"):
+        return [shell_exe, "-NoLogo"]
+    return [shell_exe]
 
 
 def detect_shells() -> list[dict[str, str]]:
@@ -30,9 +39,14 @@ def detect_shells() -> list[dict[str, str]]:
             found = shutil.which(exe)
             if found:
                 shells.append({"id": sid, "label": label, "exe": found})
-        git_bash = Path(r"C:\Program Files\Git\bin\bash.exe")
-        if git_bash.is_file():
-            shells.append({"id": "bash", "label": "Git Bash", "exe": str(git_bash)})
+        git_bash_candidates = (
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "bin" / "bash.exe",
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Git" / "bin" / "bash.exe",
+        )
+        for git_bash in git_bash_candidates:
+            if git_bash.is_file():
+                shells.append({"id": "bash", "label": "Git Bash", "exe": str(git_bash)})
+                break
         venv_py = core_paths.find_venv_python(windowless=False)
         if venv_py.is_file():
             shells.append({"id": "python", "label": "Python (.venv)", "exe": str(venv_py)})
@@ -82,6 +96,7 @@ class TerminalSession:
         self.created_at = time.time()
         self.alive = True
         self.backend = "subprocess"
+        self.fallback_reason = ""
         self._proc: Any = None
         self._pty_master_fd: int | None = None
         self._lock = threading.Lock()
@@ -97,14 +112,16 @@ class TerminalSession:
         env["TERM"] = "xterm-256color"
         env["COLORTERM"] = "truecolor"
         env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+        env.pop("NO_COLOR", None)
+        argv = _build_shell_argv(self.shell_id, self.shell_exe)
 
         if sys.platform == "win32":
             try:
                 from winpty import PtyProcess  # type: ignore[import-not-found]
-                args_str = "-NoLogo" if self.shell_id in ("pwsh", "powershell") else ""
-                cmd_line = f'"{self.shell_exe}" {args_str}'.strip() if args_str else self.shell_exe
+                # pywinpty 3.x requires an unquoted argv list (quoted strings fail shutil.which checks).
                 self._proc = PtyProcess.spawn(
-                    cmd_line,
+                    argv,
                     cwd=str(self.cwd),
                     env=env,
                     dimensions=(self.rows, self.cols),
@@ -113,8 +130,9 @@ class TerminalSession:
                 self._reader = threading.Thread(target=self._read_loop_pty, daemon=True, name=f"pty-{self.sid}")
                 self._reader.start()
                 return
-            except Exception:
-                pass
+            except Exception as exc:
+                self.fallback_reason = f"{type(exc).__name__}: {exc}"
+                LOG.warning("ConPTY başlatılamadı (%s), subprocess moduna düşülüyor: %s", self.shell_label, self.fallback_reason)
         else:
             try:
                 import fcntl
@@ -128,9 +146,8 @@ class TerminalSession:
                     fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, winsz)
                 except OSError:
                     pass
-                cmd = [self.shell_exe]
                 self._proc = subprocess.Popen(
-                    cmd,
+                    argv,
                     cwd=str(self.cwd),
                     stdin=slave_fd,
                     stdout=slave_fd,
@@ -145,7 +162,9 @@ class TerminalSession:
                 self._reader = threading.Thread(target=self._read_loop_posix_pty, daemon=True, name=f"posix-pty-{self.sid}")
                 self._reader.start()
                 return
-            except Exception:
+            except Exception as exc:
+                self.fallback_reason = f"{type(exc).__name__}: {exc}"
+                LOG.warning("POSIX PTY başlatılamadı (%s): %s", self.shell_label, self.fallback_reason)
                 if self._pty_master_fd is not None:
                     try:
                         os.close(self._pty_master_fd)
@@ -154,9 +173,9 @@ class TerminalSession:
                     self._pty_master_fd = None
 
         # Portable subprocess fallback
-        cmd = [self.shell_exe]
+        cmd = list(argv)
         if self.shell_id in ("pwsh", "powershell"):
-            cmd.extend(["-NoLogo", "-NoExit"])
+            cmd.extend(["-NoExit", "-Command", "-"])
         self._proc = subprocess.Popen(
             cmd,
             cwd=str(self.cwd),
@@ -196,7 +215,10 @@ class TerminalSession:
     def _read_loop_pty(self) -> None:
         try:
             while self.alive and self._proc is not None:
-                data = self._proc.read(4096)
+                try:
+                    data = self._proc.read(4096)
+                except EOFError:
+                    break
                 if not data:
                     if not self._proc.isalive():
                         break
@@ -232,7 +254,7 @@ class TerminalSession:
                 raw = stdout.read(4096)
                 if not raw:
                     break
-                txt = raw.decode("utf-8", errors="replace")
+                txt = raw.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
                 self._emit(txt.replace("\n", "\r\n"))
         except Exception:
             pass
@@ -260,7 +282,8 @@ class TerminalSession:
             else:
                 stdin = getattr(self._proc, "stdin", None)
                 if stdin is not None:
-                    stdin.write(data.encode("utf-8"))
+                    norm = data.replace("\r\n", "\n").replace("\r", "\n")
+                    stdin.write(norm.encode("utf-8"))
                     stdin.flush()
         except Exception:
             pass
@@ -287,8 +310,9 @@ class TerminalSession:
     def tail_text(self, max_chars: int = 8000) -> str:
         with self._lock:
             joined = "".join(self._ring)
-        # Strip ANSI escape sequences for clean LLM context
-        clean = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", joined)
+        # Strip ANSI/OSC escape sequences for clean LLM context
+        clean = re.sub(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)", "", joined)
+        clean = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", clean)
         return clean[-max_chars:]
 
     def close(self) -> None:
@@ -325,6 +349,7 @@ class TerminalSession:
             "label": self.shell_label,
             "cwd": str(self.cwd),
             "backend": self.backend,
+            "fallback_reason": self.fallback_reason,
             "alive": self.alive,
             "cols": self.cols,
             "rows": self.rows,

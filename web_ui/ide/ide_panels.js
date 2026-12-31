@@ -17,6 +17,7 @@ export class IdePanels {
     this.onNotify = opts.onNotify || (() => {});
     this.getConfig = opts.getConfig || (() => ({}));
     this.getModels = opts.getModels || (() => []);
+    this.getExtensionThemes = opts.getExtensionThemes || (() => []);
     this.onProblemsCount = opts.onProblemsCount || (() => {});
 
     this.problems = []; // { rel, line, severity, message }
@@ -125,6 +126,10 @@ export class IdePanels {
     const modelOpts = `<option value="">Aktif sohbet modelini kullan</option>` +
       models.map((m) => `<option value="${m.id}" ${cfg.fim_model === m.id ? "selected" : ""}>${m.label || m.id}</option>`).join("");
 
+    const extThemeOpts = this.getExtensionThemes()
+      .map((t) => `<option value="${t.id}" ${cfg.theme === t.id ? "selected" : ""}>${t.label.replace(/</g, "&lt;")}</option>`)
+      .join("");
+
     this.settingsEl.innerHTML =
       `<div class="ide-settings-card">` +
       `<div class="ide-settings-row"><strong>Tema</strong><select id="ideSetTheme" class="hub-sort-select">` +
@@ -132,7 +137,8 @@ export class IdePanels {
       `<option value="github-dark" ${cfg.theme === "github-dark" ? "selected" : ""}>GitHub Dark</option>` +
       `<option value="one-dark" ${cfg.theme === "one-dark" ? "selected" : ""}>One Dark Pro</option>` +
       `<option value="hc-black" ${cfg.theme === "hc-black" ? "selected" : ""}>High Contrast</option>` +
-      `<option value="light-studio" ${cfg.theme === "light-studio" ? "selected" : ""}>Light Studio</option></select></div>` +
+      `<option value="light-studio" ${cfg.theme === "light-studio" ? "selected" : ""}>Light Studio</option>` +
+      extThemeOpts + `</select></div>` +
       `<div class="ide-settings-row"><strong>Font Boyutu</strong><input id="ideSetFont" type="number" min="10" max="24" value="${cfg.font_size || 13}" class="ide-input" style="max-width:74px" /></div>` +
       `<div class="ide-settings-row"><strong>Sekme (Tab) Boyutu</strong><select id="ideSetTab" class="hub-sort-select"><option value="2" ${cfg.tab_size === 2 ? "selected" : ""}>2</option><option value="4" ${cfg.tab_size !== 2 ? "selected" : ""}>4</option></select></div>` +
       `<div class="ide-settings-row"><label>Satır Kaydırma</label><input id="ideSetWrap" type="checkbox" ${cfg.word_wrap === "on" ? "checked" : ""} /></div>` +

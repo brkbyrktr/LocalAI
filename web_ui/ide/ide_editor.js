@@ -114,6 +114,9 @@ export class IdeEditorManager {
     this._fimDisposable = null;
     this._fimAbort = null;
     this._fimTimer = null;
+    this._extDisposables = [];
+    this._extThemes = [];
+    this._extLangExts = {};
     this.conflictRel = "";
   }
 
@@ -123,11 +126,20 @@ export class IdeEditorManager {
     registerThemes(this.monaco);
     const cfg = this.getConfig();
     this.editor = this.monaco.editor.create(this.primaryEl, this._editorOpts(cfg));
+    this._bindEditorEvents();
+    this._registerFimProvider();
+    this.applyConfig(cfg);
+    if (!this.tabs.length && !this.diffMode) {
+      this.primaryEl.hidden = true;
+      if (this.emptyEl) this.emptyEl.hidden = false;
+    }
+  }
+
+  _bindEditorEvents() {
+    if (!this.editor || !this.monaco) return;
     this.editor.onDidChangeCursorPosition(() => this._emitStatus());
     this.editor.onDidChangeCursorSelection(() => this._emitStatus());
     this.editor.onDidChangeModelContent(() => this._handleDirtyChange());
-
-    // Keyboard actions inside Monaco
     const M = this.monaco;
     this.editor.addCommand(M.KeyMod.CtrlCmd | M.KeyCode.KeyS, () => this.saveActive());
     this.editor.addCommand(M.KeyMod.CtrlCmd | M.KeyCode.KeyK, () => this.onOpenInlineEdit());
@@ -149,9 +161,6 @@ export class IdeEditorManager {
       contextMenuGroupId: "9_cutcopypaste",
       run: () => this.onSendToAi("Bu kod için kapsamlı pytest/birim testleri yaz: @selection"),
     });
-
-    this._registerFimProvider();
-    this.applyConfig(cfg);
   }
 
   _editorOpts(cfg) {
@@ -175,9 +184,93 @@ export class IdeEditorManager {
     };
   }
 
+  getExtensionThemes() {
+    return this._extThemes.slice();
+  }
+
+  applyExtensionContributions(contribs) {
+    if (!this.monaco || !contribs) return;
+    const M = this.monaco;
+    for (const d of this._extDisposables) {
+      try { d.dispose(); } catch {}
+    }
+    this._extDisposables = [];
+    this._extThemes = [];
+    this._extLangExts = {};
+
+    // 1. Register VS Code color themes converted to Monaco themes
+    for (const th of contribs.themes || []) {
+      if (!th?.id || !th?.label) continue;
+      try {
+        M.editor.defineTheme(th.id, {
+          base: th.base || "vs-dark",
+          inherit: th.inherit !== false,
+          rules: Array.isArray(th.rules) ? th.rules : [],
+          colors: th.colors && typeof th.colors === "object" ? th.colors : {},
+        });
+        this._extThemes.push({ id: th.id, label: th.label, ext_id: th.ext_id || "" });
+      } catch {}
+    }
+
+    // 2. Register additional language IDs & extensions
+    for (const lg of contribs.languages || []) {
+      if (!lg?.id) continue;
+      try {
+        M.languages.register({
+          id: lg.id,
+          aliases: lg.aliases || [],
+          extensions: lg.extensions || [],
+          filenames: lg.filenames || [],
+        });
+        for (const ext of lg.extensions || []) {
+          EXT_LANG[String(ext).toLowerCase()] = lg.id;
+        }
+      } catch {}
+    }
+
+    // 3. Register snippets as Monaco completion providers
+    for (const pack of contribs.snippets || []) {
+      const lang = String(pack?.language || "").trim();
+      const entries = Array.isArray(pack?.entries) ? pack.entries : [];
+      if (!lang || !entries.length) continue;
+      try {
+        const disp = M.languages.registerCompletionItemProvider(lang, {
+          provideCompletionItems: (model, position) => {
+            const word = model.getWordUntilPosition(position);
+            const range = {
+              startLineNumber: position.lineNumber,
+              endLineNumber: position.lineNumber,
+              startColumn: word.startColumn,
+              endColumn: word.endColumn,
+            };
+            const suggestions = entries.map((sn) => ({
+              label: sn.prefix,
+              kind: M.languages.CompletionItemKind.Snippet,
+              documentation: sn.description || sn.label || "",
+              detail: sn.label || "Snippet",
+              insertText: sn.body,
+              insertTextRules: M.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+              range,
+            }));
+            return { suggestions };
+          },
+        });
+        this._extDisposables.push(disp);
+      } catch {}
+    }
+
+    const activeCfg = this.getConfig();
+    if (activeCfg?.theme) {
+      this.applyConfig(activeCfg);
+    }
+  }
+
   applyConfig(cfg) {
     if (!this.monaco || !this.editor) return;
-    const th = cfg.theme === "light-studio" ? "vs" : (cfg.theme === "hc-black" ? "hc-black" : (cfg.theme || "localai-obsidian"));
+    let th = cfg.theme === "light-studio" ? "vs" : (cfg.theme === "hc-black" ? "hc-black" : (cfg.theme || "localai-obsidian"));
+    if (String(th).startsWith("ext:") && !this._extThemes.some((x) => x.id === th)) {
+      th = "localai-obsidian";
+    }
     this.monaco.editor.setTheme(th);
     this.editor.updateOptions(this._editorOpts(cfg));
     if (this.splitEditor) this.splitEditor.updateOptions(this._editorOpts(cfg));
@@ -264,6 +357,7 @@ export class IdeEditorManager {
     this.primaryEl.hidden = false;
     this.editor.setModel(tab.model);
     if (tab.viewState) this.editor.restoreViewState(tab.viewState);
+    this.editor.layout();
     this.renderTabs();
     this.renderBreadcrumbs(tab.rel);
     this._emitStatus();
@@ -315,6 +409,7 @@ export class IdeEditorManager {
     await this.ensureReady();
     this.diffMode = true;
     this.emptyEl.hidden = true;
+    this.primaryEl.hidden = false;
     if (this.diffEditor) {
       this.diffEditor.dispose();
       this.diffEditor = null;
@@ -344,17 +439,17 @@ export class IdeEditorManager {
     }
     this.primaryEl.innerHTML = "";
     this.editor = this.monaco.editor.create(this.primaryEl, this._editorOpts(this.getConfig()));
-    this.editor.onDidChangeCursorPosition(() => this._emitStatus());
-    this.editor.onDidChangeCursorSelection(() => this._emitStatus());
-    this.editor.onDidChangeModelContent(() => this._handleDirtyChange());
-    const M = this.monaco;
-    this.editor.addCommand(M.KeyMod.CtrlCmd | M.KeyCode.KeyS, () => this.saveActive());
-    this.editor.addCommand(M.KeyMod.CtrlCmd | M.KeyCode.KeyK, () => this.onOpenInlineEdit());
+    this._bindEditorEvents();
     const active = this.getActiveTab();
     if (active) {
+      this.primaryEl.hidden = false;
+      this.emptyEl.hidden = true;
       this.editor.setModel(active.model);
+      this.editor.layout();
       this.renderBreadcrumbs(active.rel);
+      this._refreshGutter(active.rel);
     } else {
+      this.primaryEl.hidden = true;
       this.emptyEl.hidden = false;
     }
   }
@@ -392,6 +487,7 @@ export class IdeEditorManager {
       else {
         this.activeRel = "";
         this.editor?.setModel(null);
+        this.primaryEl.hidden = true;
         this.emptyEl.hidden = false;
         this.renderBreadcrumbs("");
         this.onActiveFileChange(null);

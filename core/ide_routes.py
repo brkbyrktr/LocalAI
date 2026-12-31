@@ -14,6 +14,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from core import (
     ide_ai,
+    ide_extensions,
     ide_git,
     ide_lsp,
     ide_terminal,
@@ -510,6 +511,89 @@ def build_ide_routes(get_session: Callable[[], Any]) -> list[Any]:
         res = await asyncio.to_thread(ide_lsp.install_lsp_server, str(body.get("id") or ""))
         return JSONResponse(res, status_code=200 if res.get("ok") else 400)
 
+    # --- Extensions (Open VSX & .vsix) ---
+    async def api_ide_ext_search(request: Any) -> JSONResponse:
+        qp = request.query_params
+        q = str(qp.get("q") or "")
+        size = int(qp.get("size") or 20)
+        offset = int(qp.get("offset") or 0)
+        cat = str(qp.get("category") or "")
+        res = await asyncio.to_thread(ide_extensions.search_marketplace, q, size=size, offset=offset, category=cat)
+        return JSONResponse(res, status_code=200 if res.get("ok") else 502)
+
+    async def api_ide_ext_installed(_req: Any) -> JSONResponse:
+        return JSONResponse({
+            "ok": True,
+            "extensions": await asyncio.to_thread(ide_extensions.list_installed),
+            "curated": list(ide_extensions.CURATED_CATEGORIES),
+        })
+
+    async def api_ide_ext_contributions(_req: Any) -> JSONResponse:
+        return JSONResponse({
+            "ok": True,
+            "contributions": await asyncio.to_thread(ide_extensions.get_active_contributions),
+        })
+
+    async def api_ide_ext_install(request: Any) -> JSONResponse:
+        blk = _require_loopback(request)
+        if blk:
+            return blk
+        sess = get_session()
+        body = await request.json()
+        ns = str(body.get("namespace") or "").strip()
+        nm = str(body.get("name") or "").strip()
+        ver = str(body.get("version") or "").strip()
+        try:
+            res = await asyncio.to_thread(ide_extensions.install_from_openvsx, ns, nm, version=ver)
+            sess.broadcast_ide({"type": "extensions_updated", "contributions": res.get("contributions")})
+            return JSONResponse(res)
+        except Exception as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+    async def api_ide_ext_install_vsix(request: Any) -> JSONResponse:
+        blk = _require_loopback(request)
+        if blk:
+            return blk
+        sess = get_session()
+        try:
+            ctype = str(request.headers.get("content-type") or "").lower()
+            if "multipart/form-data" in ctype:
+                form = await request.form()
+                upload = form.get("file")
+                if upload is None or not hasattr(upload, "read"):
+                    return JSONResponse({"ok": False, "error": ".vsix dosyası seçilmedi."}, status_code=400)
+                raw_bytes = await upload.read()
+            else:
+                raw_bytes = await request.body()
+            res = await asyncio.to_thread(ide_extensions.install_from_vsix_bytes, raw_bytes, source="vsix")
+            sess.broadcast_ide({"type": "extensions_updated", "contributions": res.get("contributions")})
+            return JSONResponse(res)
+        except Exception as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+    async def api_ide_ext_toggle(request: Any) -> JSONResponse:
+        blk = _require_loopback(request)
+        if blk:
+            return blk
+        sess = get_session()
+        eid = str(request.path_params.get("ext_id") or "")
+        body = await request.json()
+        res = await asyncio.to_thread(ide_extensions.set_extension_enabled, eid, bool(body.get("enabled", True)))
+        if res.get("ok"):
+            sess.broadcast_ide({"type": "extensions_updated", "contributions": res.get("contributions")})
+        return JSONResponse(res, status_code=200 if res.get("ok") else 404)
+
+    async def api_ide_ext_uninstall(request: Any) -> JSONResponse:
+        blk = _require_loopback(request)
+        if blk:
+            return blk
+        sess = get_session()
+        eid = str(request.path_params.get("ext_id") or "")
+        res = await asyncio.to_thread(ide_extensions.uninstall_extension, eid)
+        if res.get("ok"):
+            sess.broadcast_ide({"type": "extensions_updated", "contributions": res.get("contributions")})
+        return JSONResponse(res, status_code=200 if res.get("ok") else 404)
+
     # --- WebSockets ---
     async def ws_ide(websocket: WebSocket) -> None:
         sess = get_session()
@@ -642,6 +726,13 @@ def build_ide_routes(get_session: Callable[[], Any]) -> list[Any]:
         Route("/api/ide/run-configs", api_ide_run_configs, methods=["GET"]),
         Route("/api/ide/lsp/status", api_ide_lsp_status, methods=["GET"]),
         Route("/api/ide/lsp/install", api_ide_lsp_install, methods=["POST"]),
+        Route("/api/ide/extensions/search", api_ide_ext_search, methods=["GET"]),
+        Route("/api/ide/extensions/installed", api_ide_ext_installed, methods=["GET"]),
+        Route("/api/ide/extensions/contributions", api_ide_ext_contributions, methods=["GET"]),
+        Route("/api/ide/extensions/install", api_ide_ext_install, methods=["POST"]),
+        Route("/api/ide/extensions/install-vsix", api_ide_ext_install_vsix, methods=["POST"]),
+        Route("/api/ide/extensions/{ext_id}/toggle", api_ide_ext_toggle, methods=["POST"]),
+        Route("/api/ide/extensions/{ext_id}", api_ide_ext_uninstall, methods=["DELETE"]),
         WebSocketRoute("/ws/ide", ws_ide),
         WebSocketRoute("/ws/terminal", ws_terminal),
         WebSocketRoute("/ws/lsp", ws_lsp),

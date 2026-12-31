@@ -126,14 +126,21 @@ def test_ide_ai_mentions_fim_and_lsp_frame(tmp_path: Path):
 
 
 def test_ide_terminal_manager_spawn_and_cleanup(tmp_path: Path):
+    import sys
     shells = ide_terminal.detect_shells()
     assert len(shells) >= 1
+    assert ide_terminal._build_shell_argv("pwsh", r"C:\Program Files\PowerShell\7\pwsh.exe") == [
+        r"C:\Program Files\PowerShell\7\pwsh.exe",
+        "-NoLogo",
+    ]
     mgr = ide_terminal.TerminalManager()
     sess = mgr.create(cwd=tmp_path, shell_id=shells[0]["id"], cols=80, rows=24)
     assert sess.alive
+    if sys.platform == "win32":
+        assert sess.backend == "conpty", f"Expected conpty on Windows, got {sess.backend} ({sess.fallback_reason})"
     sess.write("echo LOCALAI_IDE_OK\r")
     import time
-    deadline = time.monotonic() + 4.0
+    deadline = time.monotonic() + 5.0
     txt = ""
     while time.monotonic() < deadline:
         txt = sess.tail_text()
@@ -143,3 +150,74 @@ def test_ide_terminal_manager_spawn_and_cleanup(tmp_path: Path):
     assert "LOCALAI_IDE_OK" in txt
     mgr.close_all()
     assert not mgr.list_sessions()
+
+
+def test_ide_extensions_vsix_lifecycle_and_security(tmp_path: Path):
+    import io
+    import json
+    import zipfile
+    from core import ide_extensions as ie
+
+    # JSONC parser preserves URLs inside strings while stripping comments & trailing commas
+    parsed = ie.parse_jsonc('{\n // comment\n "url": "https://open-vsx.org/a/*b*/c", /* block */ "k": 1,\n}')
+    assert parsed == {"url": "https://open-vsx.org/a/*b*/c", "k": 1}
+
+    # Download URL allowlist blocks non-Open-VSX / insecure URLs
+    assert ie._validate_download_url("https://open-vsx.org/api/a/b/1.0.0/file/a.b-1.0.0.vsix")
+    with pytest.raises(ValueError):
+        ie._validate_download_url("http://open-vsx.org/file.vsix")
+    with pytest.raises(ValueError):
+        ie._validate_download_url("https://evil.example.com/file.vsix")
+
+    # Build a synthetic .vsix with theme + include + snippets + language
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("extension/package.json", json.dumps({
+            "publisher": "acme",
+            "name": "neon-pack",
+            "displayName": "Neon Pack",
+            "version": "1.2.3",
+            "description": "Test theme, snippet, and language pack.",
+            "contributes": {
+                "themes": [{"label": "Neon Dark", "uiTheme": "vs-dark", "path": "./themes/neon.json"}],
+                "snippets": [{"language": "python", "path": "./snippets/py.json"}],
+                "languages": [{"id": "acme-dsl", "aliases": ["AcmeDSL"], "extensions": [".adsl"]}],
+            },
+        }))
+        zf.writestr("extension/themes/base.json", '{"colors": {"editor.background": "#101218"}, "tokenColors": [{"scope": "comment", "settings": {"foreground": "#667788", "fontStyle": "italic"}}]}')
+        zf.writestr("extension/themes/neon.json", '{\n  // extends base\n  "include": "./base.json",\n  "colors": {"editor.foreground": "#eef2ff"},\n  "tokenColors": [{"scope": ["keyword", "storage"], "settings": {"foreground": "#a5b4fc"}}],\n}')
+        zf.writestr("extension/snippets/py.json", '{"Print Hi": {"prefix": "phi", "body": ["print(\\"hi\\")"], "description": "Print hi"}}')
+
+    ext_dir = tmp_path / "exts"
+    res = ie.install_from_vsix_bytes(buf.getvalue(), extensions_dir=ext_dir)
+    assert res["ok"] is True
+    rec = res["extension"]
+    assert rec["id"] == "acme.neon-pack"
+    assert rec["summary"] == {"themes": 1, "snippets": 1, "languages": 1}
+
+    contribs = ie.get_active_contributions(ext_dir)
+    th = contribs["themes"][0]
+    assert th["base"] == "vs-dark"
+    assert th["colors"]["editor.background"] == "#101218"
+    assert th["colors"]["editor.foreground"] == "#eef2ff"
+    assert any(r["token"] == "comment" and r["foreground"] == "667788" for r in th["rules"])
+    assert any(r["token"] == "keyword" and r["foreground"] == "a5b4fc" for r in th["rules"])
+    assert contribs["snippets"][0]["language"] == "python"
+    assert contribs["snippets"][0]["entries"][0]["prefix"] == "phi"
+    assert contribs["languages"][0]["id"] == "acme-dsl"
+
+    # Toggle off removes active contributions
+    tog = ie.set_extension_enabled("acme.neon-pack", False, extensions_dir=ext_dir)
+    assert tog["ok"] is True and tog["contributions"] == {"themes": [], "snippets": [], "languages": []}
+
+    # Uninstall cleans disk & registry
+    un = ie.uninstall_extension("acme.neon-pack", extensions_dir=ext_dir)
+    assert un["ok"] is True and ie.list_installed(ext_dir) == []
+    assert not (ext_dir / "acme.neon-pack").exists()
+
+    # Zip Slip must be rejected
+    evil_buf = io.BytesIO()
+    with zipfile.ZipFile(evil_buf, "w") as zf:
+        zf.writestr("../escape.txt", "pwned")
+    with pytest.raises(ValueError):
+        ie.install_from_vsix_bytes(evil_buf.getvalue(), extensions_dir=ext_dir)

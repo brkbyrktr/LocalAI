@@ -4,6 +4,17 @@ All notable changes to **LocalAI Studio** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3] - 2026-12-31
+
+### Added
+- **IDE Extensions Marketplace (Open VSX & `.vsix`):** New Extensions panel (`core/ide_extensions.py`, `web_ui/ide/ide_extensions.js`, Activity Bar icon) supporting live Open VSX search, one-click install, local `.vsix` upload, enable/disable toggle, uninstall, Zip-Slip & allowlist security checks, and live Monaco activation of VS Code color themes (with `include` merging & JSONC support), snippets, and language registrations. Extension themes also appear dynamically in IDE Settings and Command Palette.
+
+### Fixed
+- **Windows ConPTY / PowerShell terminal:** Fixed `pywinpty` 3.x `FileNotFoundError` caused by passing a quoted command string instead of an unquoted argv list (`[exe, "-NoLogo"]`) in `core/ide_terminal.py` — restoring full native ConPTY support for PowerShell 7, Windows PowerShell, Command Prompt, Git Bash, and Python.
+- **Terminal UX & safety:** Added VS Code-style `Ctrl+C` (copy on selection / SIGINT otherwise) & `Ctrl+V` paste, resize sync on WebSocket open, disconnect/error notices, safe container-size fit guards, ConPTY fallback logging, `PYTHONUTF8=1`, and HTML escaping.
+- **IDE visual & functional bugs:** Hid empty Monaco editor backdrop behind the welcome screen, fixed `closeDiff()` losing context-menu AI actions & git gutter refresh, fixed clipped Outline header (`min-height: 34px`), guarded `ide_ai_bridge.js` inline-edit SSE response parsing, HTML-escaped Git panel attributes/subjects, deduplicated consecutive `appendNotice()` banners (`LAN ayarı kaydedildi`), and eliminated duplicate no-model error text in `web_agent.py`.
+- **Cache-busting:** Bumped `?v=20261231_ext1` across `index.html`, `app.js`, and `ide_shell.js`.
+
 ## [1.0.2] - 2026-12-31
 
 ### Fixed

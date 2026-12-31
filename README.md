@@ -42,6 +42,7 @@ It combines a **scoped coding agent**, a **browser-based studio UI** (and native
 - **Interactive PTY terminal** (`core/ide_terminal.py`): ConPTY via `pywinpty` on Windows and native PTY on macOS/Linux.
 - **Git & checkpoints** (`core/ide_git.py`, `core/ide_workspace.py`): status, diff, stage/unstage, commit, blame, gutter indicators, branch switching, AI-generated commit messages, and reversible file checkpoints.
 - **LSP & AI editing** (`core/ide_lsp.py`, `core/ide_ai.py`): diagnostics, outline, inline edits, code completion, and `@` mentions.
+- **Extensions Marketplace** (`core/ide_extensions.py`, `web_ui/ide/ide_extensions.js`): search & install VS Code-compatible extensions from **Open VSX** or local `.vsix` files with live Monaco theme, snippet, and language activation (Zip-Slip & host-allowlist guarded).
 
 ### Skydive Desktop Control & Skill Memory
 - **Multi-modal desktop observation** (`core/skydive_engine.py`, `core/desktop_*.py`): fast `mss` screen capture, UI Automation (UIA), OCR (optional native Windows 11 WinRT OCR at 0 VRAM), and annotated element targeting.

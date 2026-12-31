@@ -1089,6 +1089,12 @@ function appendUserBubble(text, images = [], meta = {}) {
 
 function appendNotice(level, text) {
   const host = state.activeTurn ? state.activeTurn.flowEl : $("timeline");
+  const last = host?.lastElementChild;
+  if (last && last.classList?.contains("notice-line") && last.textContent === text) {
+    last.className = `notice-line ${level || "info"}`;
+    scrollFeed();
+    return;
+  }
   const div = document.createElement("div");
   div.className = `notice-line ${level || "info"}`;
   div.textContent = text;
@@ -6430,7 +6436,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const ensureAndSwitchMode = async (mode) => {
     try {
       if (!window.localaiIde) {
-        await import("/static/ide/ide_shell.js?v=20261223_uxaudit1");
+        await import("/static/ide/ide_shell.js?v=20261231_ext1");
       }
       await window.localaiIde.toggleMode(mode);
     } catch (err) {
