@@ -90,7 +90,7 @@ class SecretStore:
     ) -> None:
         self.service = service
         self.fallback_path = fallback_path or FALLBACK_FILE
-        self.posix_fallback_path = posix_fallback_path or POSIX_FALLBACK_FILE
+        self.posix_fallback_path = posix_fallback_path or (fallback_path if fallback_path is not None else POSIX_FALLBACK_FILE)
         self._lock = threading.Lock()
         self._cache: dict[str, str] = {}
         self._warned_posix_file = False
