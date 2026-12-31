@@ -7,10 +7,11 @@ import json
 import os
 import shutil
 import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.sse import sse_client
@@ -47,6 +48,8 @@ class MCPManager:
         self._conns: dict[str, _ServerConn] = {}
         self._configured: dict[str, dict[str, Any]] = {}
         self._errors: dict[str, str] = {}
+        self._state_lock = threading.RLock()
+        self._closing = False
         self._devnull = open(os.devnull, "w", encoding="utf-8")
 
     def _run_loop(self) -> None:
@@ -57,44 +60,98 @@ class MCPManager:
         fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
         return fut.result(timeout=timeout)
 
-    def load_configs(self, config_paths: list[Path], enable_names: set[str] | None = None) -> None:
-        """Load mcpServers entries from one or more JSON config files and connect enabled ones."""
-        for path in config_paths:
-            if not path.exists():
-                continue
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-            except Exception as exc:
-                self._errors[str(path)] = f"Config okuma hatası: {exc}"
-                continue
-            servers = data.get("mcpServers") or {}
-            for name, cfg in servers.items():
-                if not isinstance(cfg, dict):
+    def register_configs(self, config_paths: list[Path], enable_names: set[str] | None = None) -> list[tuple[str, dict[str, Any]]]:
+        """Parse MCP JSON configs into memory without spawning servers; return enabled (name, cfg) entries."""
+        to_connect: list[tuple[str, dict[str, Any]]] = []
+        with self._state_lock:
+            for path in config_paths:
+                if not path.exists():
                     continue
-                self._configured[name] = cfg
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                except Exception as exc:
+                    self._errors[str(path)] = f"Config okuma hatası: {exc}"
+                    continue
+                servers = data.get("mcpServers") or {}
+                for name, cfg in servers.items():
+                    if not isinstance(cfg, dict):
+                        continue
+                    self._configured[name] = cfg
 
-        for name, cfg in list(self._configured.items()):
-            should_connect = bool(cfg.get("enabled", True))
-            if enable_names is not None:
-                should_connect = name in enable_names
-            if should_connect and name not in self._conns:
-                self.connect_server(name, cfg)
+            for name, cfg in list(self._configured.items()):
+                should_connect = bool(cfg.get("enabled", True))
+                if enable_names is not None:
+                    should_connect = name in enable_names
+                if should_connect and name not in self._conns:
+                    to_connect.append((name, dict(cfg)))
+        return to_connect
+
+    def connect_servers_parallel(
+        self,
+        entries: list[tuple[str, dict[str, Any]]],
+        *,
+        max_workers: int = 6,
+        on_server_done: Callable[[str, bool, str], None] | None = None,
+        cancel_check: Callable[[], bool] | None = None,
+    ) -> list[tuple[str, bool, str]]:
+        """Connect multiple MCP servers concurrently so slow stdio/npx boots don't compound serially."""
+        if not entries or self._closing:
+            return []
+        results: list[tuple[str, bool, str]] = []
+        workers = max(1, min(int(max_workers), len(entries)))
+
+        def _connect_one(item: tuple[str, dict[str, Any]]) -> tuple[str, bool, str]:
+            name, cfg = item
+            if self._closing or (cancel_check and cancel_check()):
+                return name, False, f"'{name}' bağlantısı iptal edildi."
+            ok, msg = self.connect_server(name, cfg)
+            if ok and (self._closing or (cancel_check and cancel_check())):
+                self.disconnect_server(name)
+                return name, False, f"'{name}' pasif/kapanış nedeniyle durduruldu."
+            return name, ok, msg
+
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="mcp-boot") as pool:
+            futs = [pool.submit(_connect_one, item) for item in entries]
+            for fut in as_completed(futs):
+                try:
+                    name, ok, msg = fut.result()
+                except Exception as exc:
+                    name, ok, msg = "?", False, str(exc)
+                results.append((name, ok, msg))
+                if on_server_done is not None:
+                    try:
+                        on_server_done(name, ok, msg)
+                    except Exception:
+                        pass
+        return results
+
+    def load_configs(self, config_paths: list[Path], enable_names: set[str] | None = None) -> None:
+        """Load mcpServers entries from one or more JSON config files and connect enabled ones in parallel."""
+        entries = self.register_configs(config_paths, enable_names=enable_names)
+        if entries:
+            self.connect_servers_parallel(entries)
 
     def connect_server(self, name: str, cfg: dict[str, Any] | None = None) -> tuple[bool, str]:
         """Connect to a configured or ad-hoc MCP server."""
-        if cfg is None:
-            cfg = self._configured.get(name)
-        if cfg is None:
-            return False, f"'{name}' adlı MCP sunucusu yapılandırmada bulunamadı."
-        self._configured[name] = cfg
-        if name in self._conns:
-            return True, f"'{name}' zaten bağlı ({len(self._conns[name].tools)} araç)."
+        if self._closing:
+            return False, f"'{name}' bağlanamadı: yönetici kapanıyor."
+        with self._state_lock:
+            if cfg is None:
+                cfg = self._configured.get(name)
+            if cfg is None:
+                return False, f"'{name}' adlı MCP sunucusu yapılandırmada bulunamadı."
+            self._configured[name] = cfg
+            existing = self._conns.get(name)
+            if existing is not None:
+                return True, f"'{name}' zaten bağlı ({len(existing.tools)} araç)."
         try:
             count = self._run(self._connect_async(name, cfg), timeout=45.0)
-            self._errors.pop(name, None)
+            with self._state_lock:
+                self._errors.pop(name, None)
             return True, f"'{name}' bağlandı ({count} araç)."
         except Exception as exc:
-            self._errors[name] = str(exc)
+            with self._state_lock:
+                self._errors[name] = str(exc)
             return False, f"'{name}' bağlanamadı: {exc}"
 
     def disconnect_server(self, name: str) -> tuple[bool, str]:
@@ -123,7 +180,8 @@ class MCPManager:
 
     def export_servers(self) -> dict[str, dict[str, Any]]:
         """Return copy of configured server definitions."""
-        return {k: dict(v) for k, v in self._configured.items()}
+        with self._state_lock:
+            return {k: dict(v) for k, v in self._configured.items()}
 
     async def _disconnect_async(self, name: str) -> None:
         conn = self._conns.pop(name, None)
@@ -196,15 +254,16 @@ class MCPManager:
 
     def status_summary(self) -> dict[str, Any]:
         """Return connected, configured-disabled, and errored MCP servers."""
-        return {
-            "connected": {k: len(v.tools) for k, v in self._conns.items()},
-            "configured": list(self._configured.keys()),
-            "errors": dict(self._errors),
-        }
+        with self._state_lock:
+            return {
+                "connected": {k: len(v.tools) for k, v in list(self._conns.items())},
+                "configured": list(self._configured.keys()),
+                "errors": dict(self._errors),
+            }
 
     def all_tools(self) -> list[MCPToolSpec]:
         items: list[MCPToolSpec] = []
-        for conn in self._conns.values():
+        for conn in list(self._conns.values()):
             items.extend(conn.tools)
         return items
 
@@ -292,6 +351,8 @@ class MCPManager:
 
     def close(self) -> None:
         """Close all open MCP sessions cleanly."""
+        self._closing = True
+
         async def _close_all() -> None:
             for conn in list(self._conns.values()):
                 try:

@@ -4,6 +4,16 @@ All notable changes to **LocalAI Studio** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.5] - 2026-12-31
+
+### Fixed
+- **Supervisor startup timeout with multiple MCP servers:** `AgentSession.__init__()` no longer blocks HTTP port binding on synchronous sequential MCP connections (`web_agent.py`, `mcp_manager.py`). Configured servers are registered immediately (`register_configs()`), then connected concurrently in the background (`connect_servers_parallel()` via `ThreadPoolExecutor`) with `cancel_check` and `RLock` thread safety. Tool lists and system prompts refresh live as servers finish connecting and broadcast `state_sync` to the UI.
+- **Passive mode / wake race safety & speed:** `wake_from_passive()` now reconnects suspended MCP servers in parallel, and `enter_passive_mode()` increments `_mcp_gen` and preserves in-flight `_booting_mcp_names` so background connections cancel cleanly on sleep.
+- **Supervisor diagnostics & cleanup:** Raised initial worker health timeout in `supervisor.py` from `25.0s` to `45.0s`, appended `worker_{slot}.log` tail to timeout errors, and increased `_kill_pid_tree()` timeout to `10.0s` for deep `npx`/`uvx` child process trees.
+
+### Tests
+- Added `test_mcp_register_and_parallel_connect` in `tests/test_agent_fixes.py`.
+
 ## [1.0.4] - 2026-12-31
 
 ### Changed

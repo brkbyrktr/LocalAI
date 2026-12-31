@@ -235,3 +235,55 @@ def test_delete_file_scoped_and_hygiene_prompts(tmp_path: Path):
         assert (tmp_path / "keep.txt").is_file()
     finally:
         mcp.close()
+
+
+def test_mcp_register_and_parallel_connect(tmp_path: Path):
+    import json
+    import time
+
+    cfg_path = tmp_path / "mcp_servers.json"
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "s1": {"command": "echo", "args": ["1"], "enabled": True},
+                    "s2": {"command": "echo", "args": ["2"], "enabled": True},
+                    "s3": {"command": "echo", "args": ["3"], "enabled": True},
+                    "s4": {"command": "echo", "args": ["4"], "enabled": True},
+                    "disabled_srv": {"command": "echo", "args": ["0"], "enabled": False},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    mcp = MCPManager()
+    called: list[str] = []
+    disconnected: list[str] = []
+    try:
+        entries = mcp.register_configs([cfg_path])
+        assert [n for n, _ in entries] == ["s1", "s2", "s3", "s4"]
+        assert "disabled_srv" in mcp.export_servers()
+        assert mcp.status_summary()["connected"] == {}
+
+        def fake_connect(name: str, cfg=None):
+            called.append(name)
+            time.sleep(0.25)
+            return True, f"{name} ok"
+
+        mcp.connect_server = fake_connect  # type: ignore[method-assign]
+        t0 = time.monotonic()
+        done = mcp.connect_servers_parallel(entries, max_workers=4)
+        elapsed = time.monotonic() - t0
+        assert len(done) == 4
+        assert all(ok for _, ok, _ in done)
+        assert elapsed < 0.85, f"expected parallel connect, took {elapsed:.2f}s"
+
+        # Verify cancel_check prevents connecting new servers
+        called.clear()
+        mcp.disconnect_server = lambda name: (disconnected.append(name) or True, "ok")  # type: ignore[method-assign]
+        res_cancel = mcp.connect_servers_parallel(entries, max_workers=2, cancel_check=lambda: True)
+        assert len(res_cancel) == 4
+        assert all(not ok for _, ok, _ in res_cancel)
+        assert called == []
+    finally:
+        mcp.close()

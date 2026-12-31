@@ -464,6 +464,9 @@ class AgentSession:
 
         self.guard = la.ScopeGuard(self.target_path, unrestricted=self.unrestricted)
         self.mcp = MCPManager()
+        self._mcp_gen: int = 0
+        self._pending_boot_mcp: list[tuple[str, dict[str, Any]]] = []
+        self._booting_mcp_names: list[str] = []
         suspended_on_boot: list[str] = []
         if not no_mcp and la.DEFAULT_MCP_CONFIG.exists():
             if start_passive:
@@ -472,7 +475,8 @@ class AgentSession:
                     k for k, v in cfg_map.items() if isinstance(v, dict) and bool(v.get("enabled", True))
                 ]
             else:
-                self.mcp.load_configs([la.DEFAULT_MCP_CONFIG])
+                # Register configs immediately; connect in parallel after HTTP binds so startup never blocks.
+                self._pending_boot_mcp = self.mcp.register_configs([la.DEFAULT_MCP_CONFIG])
 
         self.tools, self.direct_map = la.build_builtin_tools(
             self.allow_shell, self.allow_adb, self.mcp, allow_self_dev=self.guard.can_access_self()
@@ -1049,8 +1053,10 @@ class AgentSession:
                 return self.state_snapshot()
             if self.passive_mode:
                 return self.state_snapshot()
+            self._mcp_gen += 1
             connected_names = list(self.mcp._conns.keys())
-            self._suspended_mcp_names = list(dict.fromkeys([*self._suspended_mcp_names, *connected_names]))
+            boot_names = [*(n for n, _ in self._pending_boot_mcp), *self._booting_mcp_names]
+            self._suspended_mcp_names = list(dict.fromkeys([*self._suspended_mcp_names, *connected_names, *boot_names]))
 
         unloaded = la.unload_idle_models(self.base_url)
         comfy_stopped = la.ig.stop_comfyui()
@@ -1100,13 +1106,17 @@ class AgentSession:
         if was_passive and to_restore:
             file_cfg = _load_mcp_json_file()
             in_mem = self.mcp.export_servers()
-            for srv_name in to_restore:
-                cfg = file_cfg.get(srv_name) or in_mem.get(srv_name)
-                if cfg and bool(cfg.get("enabled", True)):
-                    try:
-                        self.mcp.connect_server(srv_name, cfg)
-                    except Exception:
-                        pass
+            entries = [
+                (srv_name, dict(cfg))
+                for srv_name in to_restore
+                if (cfg := (file_cfg.get(srv_name) or in_mem.get(srv_name))) and bool(cfg.get("enabled", True))
+            ]
+            if entries:
+                gen = self._mcp_gen
+                self.mcp.connect_servers_parallel(
+                    entries,
+                    cancel_check=lambda: self.passive_mode or self._mcp_gen != gen,
+                )
 
         self.ensure_router()
         if preload_model and self.providers.is_local_llama_model(model_id):
@@ -1119,6 +1129,43 @@ class AgentSession:
             self.broadcast({"type": "status", "level": "info", "text": "Ajan pasif moddan uyandırıldı."})
         self.broadcast({"type": "state_sync", "state": snap})
         return snap
+
+    def start_mcp_boot_async(self) -> None:
+        """Connect registered MCP servers in parallel on a daemon thread without blocking server startup."""
+        with self.lock:
+            entries = list(self._pending_boot_mcp)
+            self._pending_boot_mcp.clear()
+            self._booting_mcp_names = [n for n, _ in entries]
+            gen = self._mcp_gen
+        if not entries:
+            return
+
+        def _worker() -> None:
+            def _on_done(_name: str, ok: bool, _msg: str) -> None:
+                if not ok or self.passive_mode or self._mcp_gen != gen:
+                    return
+                with self.lock:
+                    self._refresh_tools_and_system()
+                    snap = self.state_snapshot()
+                self.broadcast({"type": "state_sync", "state": snap})
+
+            try:
+                self.mcp.connect_servers_parallel(
+                    entries,
+                    on_server_done=_on_done,
+                    cancel_check=lambda: self.passive_mode or self._mcp_gen != gen,
+                )
+            finally:
+                with self.lock:
+                    if self._mcp_gen == gen:
+                        self._booting_mcp_names = []
+            if not self.passive_mode and self._mcp_gen == gen:
+                with self.lock:
+                    self._refresh_tools_and_system()
+                    snap = self.state_snapshot()
+                self.broadcast({"type": "state_sync", "state": snap})
+
+        threading.Thread(target=_worker, daemon=True, name="web-agent-mcp-boot").start()
 
     def _refresh_tools_and_system(
         self,
@@ -4558,6 +4605,8 @@ def create_app(
             loop.set_exception_handler(_win_conn_reset_filter)
 
         if not start_passive:
+            SESSION.start_mcp_boot_async()
+
             def _auto_services_boot() -> None:
                 assert SESSION is not None
                 with contextlib.suppress(Exception):

@@ -49,7 +49,7 @@ def _kill_pid_tree(pid: int) -> None:
     if pid <= 0:
         return
     with contextlib.suppress(Exception):
-        core_paths.kill_process_tree(pid, timeout=5.0)
+        core_paths.kill_process_tree(pid, timeout=10.0)
 
 
 class BlueGreenSupervisor:
@@ -128,14 +128,14 @@ class BlueGreenSupervisor:
         self.workers[slot] = proc
         return proc
 
-    async def _wait_slot_healthy(self, slot: str, timeout_sec: float = 24.0) -> tuple[bool, str]:
+    async def _wait_slot_healthy(self, slot: str, timeout_sec: float = 45.0) -> tuple[bool, str]:
         port = self.slots[slot]
         proc = self.workers.get(slot)
         deadline = time.monotonic() + timeout_sec
+        log_p = LOGS_DIR / f"worker_{slot}.log"
         async with httpx.AsyncClient(timeout=2.0) as hc:
             while time.monotonic() < deadline:
                 if proc is not None and proc.poll() is not None:
-                    log_p = LOGS_DIR / f"worker_{slot}.log"
                     tail = ""
                     if log_p.is_file():
                         tail = log_p.read_text(encoding="utf-8", errors="replace")[-1200:]
@@ -147,7 +147,11 @@ class BlueGreenSupervisor:
                 except Exception:
                     pass
                 await asyncio.sleep(0.35)
-        return False, f"Slot '{slot}' {timeout_sec}sn içinde yanıt vermedi."
+        tail = ""
+        if log_p.is_file():
+            tail = log_p.read_text(encoding="utf-8", errors="replace")[-1200:].strip()
+        suffix = f"\nSon log:\n{tail}" if tail else ""
+        return False, f"Slot '{slot}' {timeout_sec}sn içinde yanıt vermedi.{suffix}"
 
     async def _clear_stale_slot_ports(self) -> None:
         """Terminate orphaned worker processes left on 8788/8789 from an earlier unclean shutdown."""
@@ -175,7 +179,7 @@ class BlueGreenSupervisor:
     async def start_initial(self) -> None:
         await self._clear_stale_slot_ports()
         self._spawn_worker(self.active_slot, start_passive=self.start_passive)
-        ok, msg = await self._wait_slot_healthy(self.active_slot, timeout_sec=25.0)
+        ok, msg = await self._wait_slot_healthy(self.active_slot, timeout_sec=45.0)
         if not ok:
             raise RuntimeError(msg)
 
