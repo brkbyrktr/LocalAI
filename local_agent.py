@@ -1668,12 +1668,14 @@ def build_builtin_tools(
                     "function": {
                         "name": "run_command",
                         "description": (
-                            "Run a concise SINGLE-LINE PowerShell command inside the workspace directory. "
-                            "CRITICAL RULES: (1) NEVER embed multi-line scripts, raw newlines, or 'python -c \"...\\n...\"' inside 'command' "
-                            "(causes tool JSON parse errors); use 'run_python' for multi-line Python scripts/tests (auto-deleted OS temp file, "
-                            "leaves ZERO files in the workspace!). (2) Do NOT dump HTTP/HTML responses to files like 'curl -o page.html' or "
-                            "'-OutFile _o.html'—use 'http_request' or 'web_fetch' instead. (3) Foreground commands abort cleanly if they exceed "
-                            "timeout_sec (default 35s); NEVER run servers or infinite loops in foreground—set background=true instead and stop later with stop_background(pid)."
+                            "DEFAULT SHELL TOOL — Run a fast single-line PowerShell command inside the workspace directory. "
+                            "ALWAYS PREFER `run_command` (PowerShell) FIRST whenever a task can be done faster natively: "
+                            "listing/checking/copying/moving/removing files (`Get-ChildItem`, `Get-Content`, `Select-String`, `Test-Path`, `Copy-Item`, `Move-Item`, `Remove-Item`), "
+                            "`git`, `npm`, `node`, `pytest`, `python -m py_compile`, system/process/port queries, and simple one-liners. "
+                            "CRITICAL RULES: (1) NEVER embed multi-line scripts, raw newlines, or multi-line `python -c` inside 'command' "
+                            "(causes tool JSON parse errors); use 'run_python' ONLY when Python logic is genuinely necessary. "
+                            "(2) Do NOT dump HTTP/HTML responses to files like 'curl -o page.html' or '-OutFile _o.html'—use 'http_request' or 'web_fetch' instead. "
+                            "(3) Foreground commands abort cleanly if they exceed timeout_sec (default 35s); NEVER run servers or infinite loops in foreground—set background=true instead and stop later with stop_background(pid)."
                         ),
                         "parameters": {
                             "type": "object",
@@ -1697,10 +1699,11 @@ def build_builtin_tools(
                     "function": {
                         "name": "run_python",
                         "description": (
-                            "Execute a multi-line Python script in an isolated OS temp file with cwd set to the workspace root, "
-                            "and AUTOMATICALLY DELETE the temp file immediately afterwards. "
-                            "ALWAYS prefer this over write_file + run_command for quick tests, verification scripts, data parsing, "
-                            "calculations, or one-off probes so the project folder stays completely clean."
+                            "Execute a multi-line Python script in an isolated auto-deleted OS temp file (cwd = workspace root). "
+                            "Use this ONLY when Python is actually necessary — e.g., multi-line Python logic, importing project modules or Python libraries, "
+                            "AST/binary/image/PDF/SQLite processing, or complex calculations/transforms that are awkward in PowerShell. "
+                            "Do NOT use `run_python` for simple shell/CLI tasks, listing/copying/moving/deleting files, basic text searches, "
+                            "`git`/`npm`/`pytest` calls, or wrapping shell commands with `subprocess` — use `run_command` (PowerShell) instead because it is faster."
                         ),
                         "parameters": {
                             "type": "object",
@@ -3635,7 +3638,8 @@ def build_system_prompt(
             f"{mode_guidance}"
             "- On follow-up tasks, do NOT re-read files you already inspected; continue from where you left off.\n"
             "- For large files, use edit_file or write_file(append=true).\n"
-            "- WORKSPACE HYGIENE: NEVER leave temporary test/debug/probe files in the project directory. Use `run_python` for multi-line Python scripts (auto-deleted OS temp file) and `http_request`/`web_fetch` instead of saving HTTP responses to files. Remove any unavoidable scratch file with `delete_file`.\n"
+            "- COMMANDS: Prefer fast single-line PowerShell (`run_command`) for file/folder/search/git/CLI/test tasks; use `run_python` ONLY when Python is genuinely required (multi-line Python logic, libraries, AST/binary/PDF/DB work).\n"
+            "- WORKSPACE HYGIENE: NEVER leave temporary test/debug/probe files in the project directory. Use `http_request`/`web_fetch` instead of saving HTTP responses to files, and remove any unavoidable scratch file with `delete_file`.\n"
             "- Never guess or fabricate; report only verified tool/test/screen outputs concisely in the same language as the task."
         )
 
@@ -3678,8 +3682,8 @@ def build_system_prompt(
         f"{orchestration_rules}"
         "- Inspect relevant code with `read_file` or `search_text` before editing; when asked to change code, actually apply `edit_file` or `write_file`.\n"
         "- For large files (>100 lines), use `edit_file` or chunked `write_file(append=true)` instead of one giant `write_file` call.\n"
-        "- COMMANDS: NEVER embed multi-line `python -c` scripts or raw newlines in `run_command`; use `run_python` (runs in an auto-deleted OS temp file with zero workspace clutter). Use `background=true` for servers/daemons and `stop_background` when done.\n"
-        "- WORKSPACE HYGIENE: NEVER clutter the project directory with throwaway test, debug, or output files (`_out.html`, `page.html`, `c3.txt`, `dosya.py`, `test_tmp.py`, `debug.txt`, etc.). Use `run_python` for one-off scripts/checks and `http_request` or `web_fetch` instead of `curl -o` / `-OutFile`. Only create files explicitly needed by the project or requested by the user; if a temporary file is genuinely unavoidable, put it in the OS temp folder or delete it with `delete_file` before finishing.\n"
+        "- COMMANDS (POWERSHELL FIRST): ALWAYS prefer concise single-line PowerShell via `run_command` whenever it is faster or simpler (file/dir ops, `Select-String`, `git`, `npm`, `node`, `pytest`, `py_compile`, system/process/port checks). Use `run_python` ONLY when Python is genuinely necessary (multi-line Python logic, importing project modules/libraries, AST/binary/PDF/image/SQLite processing, or complex data transforms). Do NOT write Python just to run shell commands (`subprocess`), list/read/copy files, or do simple string checks. NEVER embed multi-line `python -c` scripts or raw newlines inside `run_command`; use `background=true` for servers/daemons and `stop_background` when done.\n"
+        "- WORKSPACE HYGIENE: NEVER clutter the project directory with throwaway test, debug, or output files (`_out.html`, `page.html`, `c3.txt`, `dosya.py`, `test_tmp.py`, `debug.txt`, etc.). Use `run_command` (PowerShell) for quick shell checks, `run_python` only when a temporary multi-line Python script is genuinely needed, and `http_request` or `web_fetch` instead of `curl -o` / `-OutFile`. Only create files explicitly needed by the project or requested by the user; if a temporary file is genuinely unavoidable, put it in the OS temp folder or delete it with `delete_file` before finishing.\n"
         "- WEB & BROWSER: Use `web_fetch` for static pages/JSON and `web_browser` for JS-rendered SPAs or visual page inspection.\n"
         "- IMAGE GENERATION & EDITING: Use `generate_image` with rich English prompts. Pass all attached `[Görsel N -> <imageN> | Dosya: ...]` paths in exact order inside `reference_images` and reference them via `<image1>`, `<image2>`, ...\n"
         "- MUSIC GENERATION: When the user asks for music/song/beat, call `generate_music`. Map their request to a ready `genre` preset (pop, rock, anatolian_rock, arabesque, edm, lofi, jazz, ballad, cinematic) + `vocal_mode` (vocal/instrumental) + `length` (short ~30s / standard ~90s / long ~180s). Write lyrics yourself with [verse]/[chorus] tags when the user wants words (Turkish if they speak Turkish); omit `lyrics` for instrumental. Enrich style into a vivid English caption.\n"
@@ -4385,8 +4389,8 @@ def run_turn(
                         _append_recovery_hint(
                             messages,
                             "Önceki araç çağrın sunucuda JSON sözdizimi hatasına yol açtı. "
-                            "KRİTİK: `run_command` içine ASLA çok satırlı `python -c` veya satır sonlu (`\\n`) kod yazma — "
-                            "bunun yerine çok satırlı Python kodu için `run_python` aracını kullan (proje klasöründe gereksiz dosya oluşturmaz, otomatik silinir). "
+                            "KRİTİK: Tek satırlık hızlı işlemler için `run_command` (PowerShell) kullan; içine ASLA çok satırlı `python -c` veya satır sonlu (`\\n`) kod yazma. "
+                            "Yalnızca gerçekten Python gerekiyorsa çok satırlı Python kodu için `run_python` aracını kullan (otomatik silinir). "
                             "Dosya düzenlemede `edit_file` veya küçük parçalı `write_file(append=true)` kullan.",
                         )
                     else:
@@ -4690,7 +4694,7 @@ def run_turn(
             if jerr_msg is not None or fn_args is None:
                 err_txt = (
                     f"Hata: '{fn_name}' araç argümanları geçerli JSON değil ({jerr_msg}). "
-                    "Çok satırlı Python için `run_python`, mevcut dosya düzenlemede `edit_file` kullan; proje klasörüne geçici test dosyası bırakma."
+                    "Tek satırlık komutlar için `run_command` (PowerShell), yalnızca gerçekten Python gerekiyorsa `run_python`, mevcut dosya düzenlemede `edit_file` kullan; proje klasörüne geçici test dosyası bırakma."
                 )
                 _log("warn", err_txt, f"[yellow]{prefix}↳ {err_txt}[/yellow]")
                 messages.append({"role": "tool", "tool_call_id": tc.id, "content": err_txt})

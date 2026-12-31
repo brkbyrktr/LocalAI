@@ -166,7 +166,7 @@ BUILTIN_SKILLS: tuple[dict[str, Any], ...] = (
             "Küçük ve cerrahi değişiklikler için edit_file kullan; aynı dosyada çoklu değişikliği tek Edits çağrısında birleştir.",
             "Değişiklikten sonra python -m py_compile / python -m pytest / node --check ile gerçek doğrulama yap.",
         ],
-        "pitfalls": "Büyük dosyalarda run_command içine çok satırlı python -c gömme; geçici test betikleri için run_python kullan ve proje klasöründe gereksiz dosya bırakma; test etmeden 'bitti' deme.",
+        "pitfalls": "Tek satırlık dosya/git/test komutları için run_command (PowerShell) kullan; run_python aracını yalnızca gerçekten Python mantığı gerekiyorsa tercih et, run_command içine çok satırlı python -c gömme ve proje klasöründe gereksiz dosya bırakma; test etmeden 'bitti' deme.",
         "tags": "coding edit_file pytest py_compile node check dogrulama refactoring",
     },
     {

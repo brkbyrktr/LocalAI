@@ -194,12 +194,19 @@ def test_delete_file_scoped_and_hygiene_prompts(tmp_path: Path):
 
         prompt = la.build_system_prompt(guard, True, False, mcp)
         assert "WORKSPACE HYGIENE" in prompt
+        assert "POWERSHELL FIRST" in prompt
         assert "run_python" in prompt
         assert "write `.py` files first" not in prompt
+
+        by_name = {t["function"]["name"]: t["function"]["description"] for t in tools_rw}
+        assert "ALWAYS PREFER `run_command` (PowerShell) FIRST" in by_name["run_command"]
+        assert "ONLY when Python is actually necessary" in by_name["run_python"]
+        assert "ALWAYS prefer this" not in by_name["run_python"]
 
         sub_prompt = la.build_system_prompt(guard, True, False, mcp, subagent_role="Tester")
         assert "WORKSPACE HYGIENE" in sub_prompt
         assert "run_python" in sub_prompt
+        assert "PowerShell" in sub_prompt
 
         # write_file warns on throwaway filename; delete_file removes it cleanly
         w_out, _ = la.execute_tool(
