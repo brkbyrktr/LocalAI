@@ -86,6 +86,7 @@ def test_music_server_model_switch_logic(tmp_path, monkeypatch):
 
     monkeypatch.setattr(mg, "CHECKPOINTS_DIR", ck)
     monkeypatch.setattr(mg, "VENV_PYTHON", venv_py)
+    monkeypatch.setattr(mg.core_paths, "LOGS_DIR", tmp_path / "logs")
     monkeypatch.setattr(mg, "ACESTEP_PID_FILE", tmp_path / "acestep.pid")
     monkeypatch.setattr(mg, "ACESTEP_STATE_FILE", tmp_path / "acestep_active.json")
     mg._write_active_server_models("acestep-v15-turbo", "acestep-5Hz-lm-0.6B")
@@ -156,6 +157,14 @@ def test_media_models_api_and_config_persistence(tmp_path, monkeypatch):
     import json
     import web_agent
     from starlette.testclient import TestClient
+
+    ck = tmp_path / "ACE" / "checkpoints"
+    (ck / "acestep-v15-turbo").mkdir(parents=True)
+    (ck / "acestep-v15-turbo" / "model.safetensors").write_bytes(b"t")
+    (ck / "acestep-5Hz-lm-1.7B").mkdir(parents=True)
+    (ck / "acestep-5Hz-lm-1.7B" / "model.safetensors").write_bytes(b"l")
+    (ck / "vae").mkdir(parents=True)
+    monkeypatch.setattr(mg, "CHECKPOINTS_DIR", ck)
 
     fake_state_file = tmp_path / "ui_state.json"
     monkeypatch.setattr(web_agent, "STATE_FILE", fake_state_file)

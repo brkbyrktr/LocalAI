@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -22,10 +24,11 @@ def test_site_search_settings_and_app_resolution():
     assert desktop_apps.resolve_settings_uri("wifi") == "ms-settings:network-wifi"
     assert desktop_apps.resolve_settings_uri("bluetooth") == "ms-settings:bluetooth"
 
-    apps = desktop_apps.ensure_app_index()
-    assert len(apps) >= 10
-    assert desktop_apps.resolve_installed_app("not defterini") is not None
-    assert desktop_apps.resolve_installed_app("hesap makinesini") is not None
+    if sys.platform == "win32":
+        apps = desktop_apps.ensure_app_index()
+        assert len(apps) >= 10
+        assert desktop_apps.resolve_installed_app("not defterini") is not None
+        assert desktop_apps.resolve_installed_app("hesap makinesini") is not None
 
 
 def test_vk_map_has_media_volume_and_extended_keys():
@@ -60,11 +63,14 @@ def test_cloud_hallucination_filter_catches_altyazi_mk():
 
 def test_desktop_system_info_and_shell_guard():
     info = desktop_system.get_system_info()
-    assert "time" in info and "ram_used_pct" in info
+    assert "time" in info
+    if sys.platform == "win32":
+        assert "ram_used_pct" in info
     assert desktop_system.is_mutating_shell_command("Remove-Item foo.txt") is True
     assert desktop_system.is_mutating_shell_command("Get-Date") is False
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows WinRT OCR only")
 def test_winrt_ocr_smoke_on_generated_image():
     from PIL import Image, ImageDraw, ImageFont
     import io
@@ -203,6 +209,7 @@ def test_clipboard_get_and_reflex_blocked_on_password_manager(monkeypatch):
     assert r["handled"] is True and r["action"] == "blocked"
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows WinRT OCR only")
 def test_ocr_works_inside_running_event_loop():
     import asyncio, io
     from PIL import Image, ImageDraw, ImageFont

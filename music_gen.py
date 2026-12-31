@@ -406,6 +406,7 @@ def ensure_server(
             env["ACESTEP_CONFIG_PATH"] = eff_dit
         if eff_lm:
             env["ACESTEP_LM_MODEL_PATH"] = eff_lm
+        core_paths.LOGS_DIR.mkdir(parents=True, exist_ok=True)
         with open(core_paths.LOGS_DIR / "acestep_api.log", "ab") as log_file:
             proc = subprocess.Popen(
                 [str(VENV_PYTHON), "-m", "acestep.api_server", "--host", "127.0.0.1", "--port", str(_api_port()), "--no-init"],

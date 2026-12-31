@@ -23,9 +23,10 @@ def test_reflex_time_and_date_instant():
 
 def test_reflex_app_name_resolution_with_turkish_suffixes():
     from core import desktop_apps
-    assert desktop_apps.resolve_installed_app("not defterini") is not None
-    assert desktop_apps.resolve_installed_app("hesap makinesini") is not None
-    assert desktop_apps.resolve_installed_app("chrome'u") is not None
+    if sys.platform == "win32":
+        assert desktop_apps.resolve_installed_app("not defterini") is not None
+        assert desktop_apps.resolve_installed_app("hesap makinesini") is not None
+        assert desktop_apps.resolve_installed_app("chrome'u") is not None
     assert desktop_apps.resolve_site_url("youtube'u") == "https://www.youtube.com"
     assert desktop_apps.resolve_installed_app("olmayan_xyz_uygulama_999") is None
 

@@ -3,8 +3,11 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from core import secret_store as ss
 from core.providers import (
@@ -16,6 +19,7 @@ from core.providers import (
 )
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows DPAPI only")
 def test_secret_store_dpapi_and_mask(tmp_path: Path):
     store = ss.SecretStore(service="LocalAIStudioTest", fallback_path=tmp_path / "sec.json", use_keyring=False)
     store.set_secret("provider:openai:api_key", "sk-test-1234567890abcdef")

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -82,6 +84,7 @@ def test_batch_executor_respects_stop_guard():
     assert any("durduruldu" in line.lower() for line in logs)
 
 
+@pytest.mark.skipif(sys.platform != "win32" and not os.environ.get("DISPLAY"), reason="Requires active display server")
 def test_live_mss_capture_and_uia_smoke():
     vis = desktop_vision.DesktopVision(max_dim=960, jpeg_quality=72)
     mons = vis.list_monitors()
@@ -145,6 +148,7 @@ def test_skydive_config_cache_and_legacy_auto_hide(tmp_path, monkeypatch):
     assert desktop_safety.load_skydive_config()["default_monitor"] == 2
 
 
+@pytest.mark.skipif(sys.platform != "win32" and not os.environ.get("DISPLAY"), reason="Requires active display server")
 def test_vision_return_raw_bytes_excludes_som_badges():
     vis = desktop_vision.DesktopVision(max_dim=640, jpeg_quality=75)
     fake_el = [{"id": 1, "rect": (40, 40, 240, 120), "name": "Button"}]

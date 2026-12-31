@@ -165,7 +165,7 @@ def test_skydive_skills_mcp_stdio_roundtrip():
     m = MCPManager()
     try:
         ok, msg = m.connect_server("skydive-skills", {
-            "command": str(ROOT / ".venv" / "Scripts" / "python.exe"),
+            "command": sys.executable,
             "args": [str(ROOT / "skydive_skills_mcp.py")],
         })
         assert ok, msg
